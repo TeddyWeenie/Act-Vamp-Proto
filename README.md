@@ -5,7 +5,7 @@
 
 지금은 제1장의 첫 전투까지 해 볼 수 있습니다. 리시엔으로 마을 광장을 걸어 기록관 오린에게 말을 걸고, 세 가지 지원 가운데 하나를 고른 뒤,
 볼프·에다와 함께 광장 동쪽의 동력로로 가면 걷던 자리에서 대형만 다시 잡아 첫 전투가 벌어집니다.
-볼프, 에다, 오린, 적, 동력로는 아직 "임시" 이름표가 붙은 임시 그림입니다.
+모든 인물과 동력로는 종이 오리기 화풍의 그림으로 서 있습니다.
 
 ## 실행
 
@@ -14,13 +14,13 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
-| 명령 | 하는 일 |
-| --- | --- |
-| `npm run dev` | 개발 서버 |
-| `npm test` | 단위 테스트 |
-| `npm run typecheck` | 타입 검사 |
-| `npm run build` | 타입 검사 후 `dist/`에 빌드 |
-| `npm run preview` | 빌드 결과 미리 보기 |
+| 명령                | 하는 일                     |
+| ------------------- | --------------------------- |
+| `npm run dev`       | 개발 서버                   |
+| `npm test`          | 단위 테스트                 |
+| `npm run typecheck` | 타입 검사                   |
+| `npm run build`     | 타입 검사 후 `dist/`에 빌드 |
+| `npm run preview`   | 빌드 결과 미리 보기         |
 
 ## 조작
 
@@ -38,13 +38,13 @@ npm run dev      # http://localhost:5173
 
 ## 문서
 
-| 문서 | 내용 |
-| --- | --- |
-| [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) | 세계관, 등장인물, 제1장 시나리오와 대사, 전투 규칙, 설계 원칙 |
-| [docs/ART-DIRECTION.md](docs/ART-DIRECTION.md) | 확정한 화면 규칙, 스프라이트와 3D 배경을 만드는 방법 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 코드 구조, 객체지향과 SOLID 적용 방식 |
-| [docs/art-direction/](docs/art-direction/) | 컨셉 시트와 생성 지시문 |
-| [docs/archive/](docs/archive/) | 3D 프로토타입 시절의 README, 캐릭터 설계 메모, 대사가 들어 있던 원본 스크립트 |
+| 문서                                           | 내용                                                                          |
+| ---------------------------------------------- | ----------------------------------------------------------------------------- |
+| [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md)     | 세계관, 등장인물, 제1장 시나리오와 대사, 전투 규칙, 설계 원칙                 |
+| [docs/ART-DIRECTION.md](docs/ART-DIRECTION.md) | 확정한 화면 규칙, 스프라이트와 3D 배경을 만드는 방법                          |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)   | 코드 구조, 객체지향과 SOLID 적용 방식                                         |
+| [docs/art-direction/](docs/art-direction/)     | 컨셉 시트와 생성 지시문                                                       |
+| [docs/archive/](docs/archive/)                 | 3D 프로토타입 시절의 README, 캐릭터 설계 메모, 대사가 들어 있던 원본 스크립트 |
 
 ## 기술
 

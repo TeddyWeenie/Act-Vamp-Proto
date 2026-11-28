@@ -96,6 +96,21 @@ describe('가림 검사', () => {
     occlusion.update();
     expect(wall.occluding).toBe(false);
   });
+
+  it('아무도 서지 않은 자리도 미리 가리는지 알려 주고, 키보다 낮은 몸통 높이도 살핀다', () => {
+    const { occlusion, world } = setup();
+    world.add(new Wall());
+    expect(occlusion.isInSight({ x: -1, z: 0 }, 2.4)).toBe(false);
+    expect(occlusion.isInSight({ x: 3, z: 0 }, 2.4)).toBe(true);
+
+    // 나뭇잎이 1.2~1.5 높이만 가리는 경우: 키 2.9로 살펴도 그보다 작은 사람이 가리는 것을 놓치지 않는다.
+    const canopy: Occluder = {
+      occludes: (target) => target.occlusionHeights.slice(1).some((y) => y > 1.2 && y < 1.5),
+      setOccluding: () => {},
+    };
+    occlusion.add(canopy);
+    expect(occlusion.isInSight({ x: 3, z: 0 }, 2.9)).toBe(false);
+  });
 });
 
 describe('충돌 지도', () => {

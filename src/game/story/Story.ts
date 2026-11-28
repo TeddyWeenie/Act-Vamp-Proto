@@ -5,6 +5,7 @@ import type {
   ClearanceMap,
   OcclusionWatch,
   ScreenProjector,
+  SightMap,
   Updatable,
   WalkableSpace,
 } from '../capabilities';
@@ -13,6 +14,7 @@ import type { SwitchController } from '../control/SwitchController';
 import type { CharacterController } from '../control/controller';
 import type { Character } from '../entities/Character';
 import type { InteractInput } from '../input';
+import type { SpriteSource, StillSource } from '../staging/Staging';
 import type { ViewAngle } from '../logic/view';
 import type { CameraFocus } from '../systems/CameraFocus';
 import type { BattleScreen, DialogueScreen, PromptScreen, QuestScreen, ResultScreen } from './screens';
@@ -36,11 +38,13 @@ export interface StoryKit {
   readonly heroLead: ScriptedController;
   readonly space: WalkableSpace & ClearanceMap;
   /** 건물이나 나무에 가려지면 그것을 옅게 해 줄 대상을 등록하는 곳. */
-  readonly sight: OcclusionWatch;
+  readonly sight: OcclusionWatch & SightMap;
   readonly focus: CameraFocus;
   readonly lens: CloseUpLens & ScreenProjector;
   readonly input: InteractInput;
   readonly look: SpriteLook & Pick<BuildingLook, 'groundShadow' | 'fadeRate'>;
+  /** 인물의 동작 그림과 세워 놓을 그림을 불러오는 곳. */
+  readonly art: SpriteSource & StillSource;
   readonly angle: ViewAngle;
   /** 보통 때 화면 세로에 들어오는 월드 길이. */
   readonly viewHeight: number;
@@ -48,6 +52,6 @@ export interface StoryKit {
 
 /** 이야기 한 편을 무대에 올리는 것. 다른 장(章)은 이 약속을 지키는 클래스를 더해 만든다. */
 export interface Story {
-  /** 인물과 장면을 무대에 올리고, 매 프레임 진행시킬 것을 돌려준다. */
-  stage(kit: StoryKit): Updatable;
+  /** 인물의 그림을 불러와 무대에 올리고, 매 프레임 진행시킬 것을 돌려준다. */
+  stage(kit: StoryKit): Promise<Updatable>;
 }

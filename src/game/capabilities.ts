@@ -35,6 +35,12 @@ export interface OcclusionWatch {
   include(target: OcclusionTarget): void;
 }
 
+/** 어느 자리에 선 사람이 건물이나 소품에 가리지 않고 화면에 다 보이는지 알려 주는 것. */
+export interface SightMap {
+  /** point에 키가 height 이하인 누가 서도 몸통과 머리가 아무것에도 가리지 않는지. */
+  isInSight(point: Readonly<Vec2>, height: number): boolean;
+}
+
 /** 캐릭터를 가릴 수 있고, 가리면 스스로 옅어지는 것. */
 export interface Occluder {
   occludes(target: OcclusionTarget, towardCamera: Vec3): boolean;

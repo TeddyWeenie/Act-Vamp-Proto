@@ -36,6 +36,23 @@ describe('전투 대형', () => {
     expect(Math.hypot(plan.centre.x, plan.centre.z)).toBeLessThanOrEqual(8);
   });
 
+  it('가리는 것이 있으면 다 보이는 자리를 먼저 고르고, 없으면 겹치지만 않는 자리에 선다', () => {
+    // z가 2보다 작은 곳은 앞의 나무에 가린다고 친다.
+    const isSeen = (p: { x: number; z: number }) => p.z > 2;
+    const seen = findClearFormation({ x: 0, z: 0 }, 3, 2, () => true, DEFAULT_FORMATION, 8, isSeen);
+    expect([...seen.party, ...seen.enemies].every(isSeen)).toBe(true);
+    const nowhere = findClearFormation(
+      { x: 0, z: 0 },
+      3,
+      2,
+      () => true,
+      DEFAULT_FORMATION,
+      8,
+      () => false,
+    );
+    expect(nowhere.centre).toEqual({ x: 0, z: 0 });
+  });
+
   it('비어 있으면 만난 자리 그대로 선다', () => {
     const plan = findClearFormation({ x: 3, z: -2 }, 3, 2, () => true);
     expect(plan.centre).toEqual({ x: 3, z: -2 });

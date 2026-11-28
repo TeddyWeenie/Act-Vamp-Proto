@@ -65,6 +65,7 @@ function* nearby(origin: Readonly<Vec2>, maxRadius: number, stepSize: number): G
 /**
  * 만난 자리 가까이에서, 모든 사람이 건물이나 소품과 겹치지 않고 설 수 있는 대형을 찾는다.
  * 걷던 자리에서 싸우되 캐릭터가 벽이나 계단에 파묻히지 않게 하려는 것이다.
+ * 되도록 아무도 나무나 건물 뒤에 가리지 않는 자리(isSeen)를 고르고, 그런 자리가 없으면 겹치지만 않는 자리를 고른다.
  * 끝내 못 찾으면 만난 자리 그대로의 대형을 돌려준다(그때는 걸어가다 막힌 곳에 선다).
  */
 export function findClearFormation(
@@ -74,10 +75,14 @@ export function findClearFormation(
   isClear: (point: Readonly<Vec2>) => boolean,
   shape: FormationShape = DEFAULT_FORMATION,
   maxRadius = 8,
+  isSeen: (point: Readonly<Vec2>) => boolean = () => true,
 ): FormationPlan {
-  for (const centre of nearby(origin, maxRadius, 1)) {
-    const plan = layoutFormation(centre, partyCount, enemyCount, shape);
-    if ([...plan.party, ...plan.enemies].every(isClear)) return plan;
+  const standsWell = (point: Readonly<Vec2>) => isClear(point) && isSeen(point);
+  for (const fits of [standsWell, isClear]) {
+    for (const centre of nearby(origin, maxRadius, 1)) {
+      const plan = layoutFormation(centre, partyCount, enemyCount, shape);
+      if ([...plan.party, ...plan.enemies].every(fits)) return plan;
+    }
   }
   return layoutFormation(origin, partyCount, enemyCount, shape);
 }

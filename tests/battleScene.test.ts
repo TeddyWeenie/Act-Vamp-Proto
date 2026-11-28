@@ -123,6 +123,7 @@ function stage(options: { obstacle?: Footprint; shape?: FormationShape; encounte
       encounter: options.encounter ?? ENCOUNTERS.sentinels,
       cast: { allies, foes },
       ground: map,
+      sight: { isInSight: () => true },
       shape: options.shape ?? DEFAULT_FORMATION,
       arena,
       screen,

@@ -1,39 +1,49 @@
 import type { CharacterBody } from '../game/entities/Character';
 import type { PropSite } from '../game/entities/Prop';
 import type { Vec2 } from '../game/logic/view';
-import type { PlaceholderFigure } from '../render/PlaceholderArt';
+import type { Pose } from '../game/states/characterStates';
+import {
+  EDDA_CARDINAL,
+  RIFT_ECHO,
+  SENTINEL,
+  WOLF_CARDINAL,
+  type CardinalClip,
+  type SpriteSheet,
+} from './sprites';
 
 /**
  * 제1장 첫 전투까지의 무대 배치: 누가 어디에 서 있고, 어디에 다가가면 무슨 일이 일어나는지.
- * 그림은 아직 임시 그림이라 생김새(figure)를 여기서 정한다. 진짜 그림이 오면 figure 대신 그림 파일을 가리키게 바꾼다.
+ * 누가 어떤 그림을 쓰는지도 여기서 정한다(그림 파일과 동작 표는 data/sprites.ts).
  * 좌표는 탑뷰 광장(data/town.ts의 TOWN_TOP) 기준이다.
  */
 
 /** 서 있기만 하는 사람이나 물건. */
 export interface FixtureSpec {
-  readonly figure: PlaceholderFigure;
+  /** 세워 놓을 그림 한 장. 아랫변이 땅에 닿는다. */
+  readonly image: string;
   /** 그림의 월드 높이. */
   readonly height: number;
   readonly site: PropSite;
 }
 
 /** 걸어 다니는 인물. */
-export interface ActorSpec {
+export interface ActorSpec<Clip extends string> {
   /** 전투 수치와 짝짓는 이름. 아군은 HERO_SPECS의 id, 적은 전투의 적 id와 같다. */
   readonly id: string;
-  readonly figure: PlaceholderFigure;
+  readonly sheet: SpriteSheet<Clip>;
   readonly body: CharacterBody;
   readonly start: Vec2;
 }
 
-export interface CompanionSpec extends ActorSpec {
+/** 동료는 주인공처럼 네 방향 그림을 쓴다. */
+export interface CompanionSpec extends ActorSpec<CardinalClip> {
   /** 주인공을 따라 걸을 때 뒤처지는 거리. */
   readonly lag: number;
 }
 
 /** 광장 서쪽에 서 있는 기록관. */
 export const ORIN: FixtureSpec & { readonly talkRadius: number; readonly prompt: string } = {
-  figure: { label: '오린', kind: 'elder', fill: '#5a5470', trim: '#c9a66b' },
+  image: '/assets/props/orin.webp',
   height: 2.3,
   site: {
     x: -3.6,
@@ -47,7 +57,7 @@ export const ORIN: FixtureSpec & { readonly talkRadius: number; readonly prompt:
 
 /** 광장 동쪽의 동력로. 성문과 함께 2단계에서 제자리를 잡는다. */
 export const REACTOR: FixtureSpec = {
-  figure: { label: '동력로', kind: 'machine', fill: '#4b4660', trim: '#8a6f4a' },
+  image: '/assets/props/reactor.webp',
   height: 4.4,
   site: {
     x: 12.8,
@@ -61,32 +71,33 @@ export const REACTOR: FixtureSpec = {
 export const COMPANIONS: readonly CompanionSpec[] = [
   {
     id: 'wolf',
-    figure: { label: '볼프', kind: 'person', fill: '#6c7480', trim: '#3d434c' },
-    body: { speed: 4.1, radius: 0.45, height: 2.6 },
+    sheet: WOLF_CARDINAL,
+    body: { speed: 4.1, radius: 0.45, height: WOLF_CARDINAL.height },
     start: { x: -5.5, z: -1.3 },
     lag: 1.7,
   },
   {
     id: 'human',
-    figure: { label: '에다', kind: 'person', fill: '#b9853f', trim: '#5c8f8a' },
-    body: { speed: 4.1, radius: 0.42, height: 2.2 },
+    sheet: EDDA_CARDINAL,
+    body: { speed: 4.1, radius: 0.42, height: EDDA_CARDINAL.height },
     start: { x: -1.9, z: -3.0 },
     lag: 3.1,
   },
 ];
 
 /** 동력로 앞을 지키는 적. 첫 선택 뒤에 나타나고, 가까이 가면 싸움이 붙는다. */
-export const SENTINELS: readonly ActorSpec[] = [
+/** 적은 왼쪽을 보는 그림 하나로 서고 걷고 친다. */
+export const SENTINELS: readonly ActorSpec<Pose>[] = [
   {
     id: 'e0',
-    figure: { label: '파수기', kind: 'construct', fill: '#7a6a5a', trim: '#4a3f38' },
-    body: { speed: 4.4, radius: 0.55, height: 2.9 },
+    sheet: SENTINEL,
+    body: { speed: 4.4, radius: 0.55, height: SENTINEL.height },
     start: { x: 9.2, z: -1.2 },
   },
   {
     id: 'e1',
-    figure: { label: '잔향', kind: 'wisp', fill: '#8d3f6e', trim: '#3a1f3f' },
-    body: { speed: 4.8, radius: 0.45, height: 2.3 },
+    sheet: RIFT_ECHO,
+    body: { speed: 4.8, radius: 0.45, height: RIFT_ECHO.height },
     start: { x: 9.9, z: -3.1 },
   },
 ];

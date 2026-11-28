@@ -4,7 +4,7 @@ import type { CommandId } from '../../battle/commands';
 import type { BattleEvent } from '../../battle/events';
 import type { EncounterSpec } from '../../data/encounters';
 import type { Campaign, CampaignState } from '../../story/Campaign';
-import type { ClearanceMap, ScreenProjector } from '../capabilities';
+import type { ClearanceMap, ScreenProjector, SightMap } from '../capabilities';
 import { findClearFormation, type FormationPlan, type FormationShape } from '../logic/formation';
 import type { Vec2 } from '../logic/view';
 import type { StoryScene } from '../story/scene';
@@ -23,6 +23,8 @@ export interface BattleSetup {
   readonly encounter: EncounterSpec;
   readonly cast: BattleCast;
   readonly ground: ClearanceMap;
+  /** 대형을 나무나 건물에 가리지 않는 곳에 세우려고 살피는 것. */
+  readonly sight: SightMap;
   readonly shape: FormationShape;
   readonly arena: Arena;
   readonly screen: BattleScreen;
@@ -33,6 +35,10 @@ export interface BattleSetup {
 
 /** 대형의 자리가 비었는지 볼 때 쓰는 발밑 반지름. 몸 너비보다 넉넉하게 잡아 벽이나 소품에 붙어 서지 않게 한다. */
 const CLEARANCE = 1.0;
+/** 대형 자리가 가리는지 볼 때 세워 보는 키. 가장 큰 사람(파수기)에 맞춘다. */
+const SIGHT_HEIGHT = 2.9;
+/** 대형을 세울 자리를 찾는 거리. 만난 자리에서 이보다 멀리 가지 않는다. */
+const SEARCH_RADIUS = 8;
 /** 자리로 걸어가는 데 주는 시간(초). 넘기면 자리로 바로 옮긴다. */
 const GATHER_LIMIT = 2.6;
 /** 공격 동작이 시작되고 맞는 순간까지, 맞은 뒤 다음 일까지의 시간(초). */
@@ -73,7 +79,7 @@ export class BattleScene implements StoryScene, BattleOrders {
   }
 
   begin(): void {
-    const { campaign, encounter, cast, ground, shape, arena, screen, opening } = this.setup;
+    const { campaign, encounter, cast, ground, sight, shape, arena, screen, opening } = this.setup;
     this.snapshot = campaign.save();
     this.battle = campaign.engage(encounter);
     this.allies = this.battle.party.map((member, i) => {
@@ -95,6 +101,8 @@ export class BattleScene implements StoryScene, BattleOrders {
       this.foes.length,
       (point) => ground.isClear(point, CLEARANCE),
       shape,
+      SEARCH_RADIUS,
+      (point) => sight.isInSight(point, SIGHT_HEIGHT),
     );
     this.allies.forEach((actor, i) => actor.moveTo(this.plan.party[i]!));
     this.foes.forEach((actor, i) => actor.moveTo(this.plan.enemies[i]!));

@@ -88,7 +88,7 @@ export class GameFactory {
     occlusion.watch(hero);
 
     const focus = new CameraFocus(hero);
-    const tale = this.story?.stage({
+    const tale = await this.story?.stage({
       world,
       hero,
       control: controller,
@@ -100,6 +100,7 @@ export class GameFactory {
       lens: view,
       input,
       look: this.look,
+      art: sprites,
       angle,
       viewHeight,
     });

@@ -27,7 +27,7 @@ src/
     story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story)
     battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
-  render/                  화면 표현: 카메라, 스프라이트, 모델 보관소, 임시 그림(Placeholder*)
+  render/                  화면 표현: 카메라, 스프라이트, 모델 보관소
     look.ts                화면 느낌의 약속(SceneLook)과 공통 뼈대(BaseLook)
     FlatLook.ts            기본 화면. 테두리 선 없이 텍스처 색을 그대로 쓴다(종이 오리기 화풍)
     InkLook.ts             비교용(?look=ink). 기본 화면에 건물 테두리 선만 더한다
@@ -50,11 +50,11 @@ tests/                     단위 테스트
 ```
 Entity
 ├─ Character (추상)
-│   ├─ CardinalHero    앞·뒤·왼쪽·오른쪽 그림을 가진 주인공(기본)
-│   ├─ StandIn         자세 하나에 그림 하나를 쓰는 인물(임시 그림으로 선 동료와 적)
+│   ├─ CardinalHero    앞·뒤·왼쪽·오른쪽 그림을 가진 인물(리시엔, 볼프, 에다)
+│   ├─ StandIn         자세 하나에 그림 하나를 쓰는 인물(적. 왼쪽 그림 하나를 오른쪽으로 갈 때만 뒤집는다)
 │   └─ Hero            앞·뒤 3/4 그림을 뒤집어 쓰는 주인공(예전 쿼터뷰, 비교용)
 ├─ Building            벽은 길을 막고 계단은 밟고 올라서게 하며, 캐릭터를 가리면 옅어진다. 정면에 따로 그린 조각(문, 꽃 상자, 등불)을 단다
-├─ Prop                세워 놓는 그림 한 장(나무, 울타리, 지금은 오린과 동력로도)
+├─ Prop                세워 놓는 그림 한 장(나무, 울타리, 오린, 동력로)
 ├─ Ground              바닥
 ├─ BattleGround        전투가 벌어지는 자리의 바닥에 깔리는 어두운 타원
 └─ MoveMarker          클릭 이동 목적지 표시
@@ -82,8 +82,8 @@ BaseLook (추상)
 └─ CartoonSceneLook    카툰 화면(비교용)
 ```
 
-볼프와 에다, 적은 지금 `StandIn`과 임시 그림으로 서 있습니다. 진짜 그림이 오면 `SpriteAnimator`를 구현한 `SpriteView`로 바꿔 끼우고,
-방향별 그림이 생기면 `Character`를 상속해 `clipFor`만 구현하면 됩니다.
+볼프와 에다는 주인공과 같은 `CardinalHero`로, 적은 `StandIn`으로 섭니다. 그리는 방식이 다른 인물이 생기면
+`Character`를 상속해 `clipFor`(자세와 방향을 어떤 그림으로 보여 줄지)만 구현하면 됩니다.
 
 ### 다형성
 
@@ -109,13 +109,13 @@ BaseLook (추상)
 
 ## SOLID
 
-| 원칙 | 적용 |
-| --- | --- |
-| 단일 책임 | `Game`은 박자, `World`는 등록과 진행, `CollisionMap`은 충돌, `OcclusionSystem`은 가림, `GameFactory`는 조립만 맡습니다. 불러오기(`SpriteFactory`, `ModelLibrary`)와 보여 주기(`SpriteView`, `Building`)도 나눴습니다. 전투는 규칙(`Battle`), 연출의 박자(`BattleScene`), 싸움터 꾸미기(`Arena`), 화면 표시(`BattleView`)를 서로 다른 클래스가 맡습니다. |
-| 개방-폐쇄 | 새 물체는 `Entity`를 상속해 `world.add()`하면 끝입니다. `World`가 능력(`isObstacle`, `isRaised`, `isOccluder`)을 보고 알맞은 곳에 등록하므로 기존 클래스를 고치지 않습니다. 새 행동은 상태 클래스, 새 조종은 `MoveSource`, 새 화면 느낌은 `SceneLook` 구현을 더합니다. 새 기술은 `Command`, 새 장면은 `StoryScene`, 새로 말을 걸 사람이나 조우는 `Hotspot`, 새 장(章)은 `Story` 구현을 더하고, `Battle`과 `StoryDirector`는 고치지 않습니다. |
-| 리스코프 치환 | `Entity`가 필요한 곳에는 어떤 하위 클래스든, `SpriteAnimator`가 필요한 곳에는 실제 스프라이트든 테스트용 가짜든 그대로 들어갑니다. 테스트가 이것을 확인합니다. |
-| 인터페이스 분리 | 입력은 `AxisInput`, `ActionInput`, `InteractInput`, `PointerInput`, `ZoomInput`으로, 이야기 화면은 `DialogueScreen`, `BattleScreen`, `ResultScreen`, `PromptScreen`, `QuestScreen`으로, 화면 느낌은 `SpriteLook`, `BuildingLook`, `GroundLook`, `FrameLook`으로 나눠 쓰는 쪽이 필요한 것만 받습니다. |
-| 의존성 역전 | `Character`는 `CollisionSpace`, `CharacterController`, `SpriteAnimator` 인터페이스에만 기대고, 실제 구현은 `GameFactory`가 생성자로 넣어 줍니다. 그래서 캐릭터 로직을 브라우저 없이 테스트할 수 있습니다. 이야기도 같습니다. `Chapter1Story`는 화면 약속과 `StoryKit`을 넘겨받고, 어떤 화면 구현을 쓸지는 `main.ts`만 정합니다. |
+| 원칙            | 적용                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 단일 책임       | `Game`은 박자, `World`는 등록과 진행, `CollisionMap`은 충돌, `OcclusionSystem`은 가림, `GameFactory`는 조립만 맡습니다. 불러오기(`SpriteFactory`, `ModelLibrary`)와 보여 주기(`SpriteView`, `Building`)도 나눴습니다. 전투는 규칙(`Battle`), 연출의 박자(`BattleScene`), 싸움터 꾸미기(`Arena`), 화면 표시(`BattleView`)를 서로 다른 클래스가 맡습니다.                                                                                      |
+| 개방-폐쇄       | 새 물체는 `Entity`를 상속해 `world.add()`하면 끝입니다. `World`가 능력(`isObstacle`, `isRaised`, `isOccluder`)을 보고 알맞은 곳에 등록하므로 기존 클래스를 고치지 않습니다. 새 행동은 상태 클래스, 새 조종은 `MoveSource`, 새 화면 느낌은 `SceneLook` 구현을 더합니다. 새 기술은 `Command`, 새 장면은 `StoryScene`, 새로 말을 걸 사람이나 조우는 `Hotspot`, 새 장(章)은 `Story` 구현을 더하고, `Battle`과 `StoryDirector`는 고치지 않습니다. |
+| 리스코프 치환   | `Entity`가 필요한 곳에는 어떤 하위 클래스든, `SpriteAnimator`가 필요한 곳에는 실제 스프라이트든 테스트용 가짜든 그대로 들어갑니다. 테스트가 이것을 확인합니다.                                                                                                                                                                                                                                                                               |
+| 인터페이스 분리 | 입력은 `AxisInput`, `ActionInput`, `InteractInput`, `PointerInput`, `ZoomInput`으로, 이야기 화면은 `DialogueScreen`, `BattleScreen`, `ResultScreen`, `PromptScreen`, `QuestScreen`으로, 화면 느낌은 `SpriteLook`, `BuildingLook`, `GroundLook`, `FrameLook`으로 나눠 쓰는 쪽이 필요한 것만 받습니다.                                                                                                                                         |
+| 의존성 역전     | `Character`는 `CollisionSpace`, `CharacterController`, `SpriteAnimator` 인터페이스에만 기대고, 실제 구현은 `GameFactory`가 생성자로 넣어 줍니다. 그래서 캐릭터 로직을 브라우저 없이 테스트할 수 있습니다. 이야기도 같습니다. `Chapter1Story`는 화면 약속과 `StoryKit`을 넘겨받고, 어떤 화면 구현을 쓸지는 `main.ts`만 정합니다.                                                                                                              |
 
 ## 한 프레임의 흐름
 
@@ -136,6 +136,7 @@ BaseLook (추상)
 
 1. `Campaign.save()`로 지금 상태를 떠 두고 `Campaign.engage()`로 전투(`Battle`)를 엽니다.
 2. 주인공과 적 무리의 가운데에서 가장 가까운 빈자리를 `findClearFormation`으로 찾습니다. 모든 자리가 `CollisionMap.isClear`를 통과해야 하므로, 건물·소품·계단과 겹치는 대형은 고르지 않습니다.
+   그중에서도 아무도 나무나 건물 뒤에 가리지 않는 자리(`OcclusionSystem.isInSight`)를 먼저 고르고, 그런 자리가 없을 때만 겹치지만 않는 자리에 섭니다.
 3. 모두 자기 자리로 걸어갑니다(`GoTo`). 길이 막혀 못 닿은 사람은 정해진 시간이 지나면 자리로 바로 옮깁니다.
 4. `Arena`가 바닥에 어두운 타원을 깔고 카메라를 대형에 모읍니다. 위아래 검은 띠는 전투 화면(`BattleView`)이 답니다.
 5. `Battle.tick`과 `Battle.act`가 내놓는 일(`BattleEvent`)을 연출 토막으로 바꿔 차례로 보여 줍니다. 연출이 도는 동안에는 규칙의 시간을 흘리지 않습니다.
@@ -177,11 +178,15 @@ BaseLook (추상)
 `tests/battle.test.ts`가 옛 규칙과 새 클래스를 같은 입력으로 한 걸음씩 돌려 결과가 같은지 확인합니다.
 강화, 휴식, 저장처럼 아직 옮기지 않은 부분을 2단계에서 옮기고 나면 원본은 지웁니다.
 
-## 임시 그림
+## 인물 그림
 
-기능을 먼저 만들고 그림은 나중에 입히기 위해, 그림이 없는 인물과 물건은 `render/Placeholder*`가 캔버스에 그린 임시 그림으로 섭니다.
-이름표에 "임시"라고 적혀 있고, 생김새는 `data/chapter1Scene.ts`의 `figure`가 정합니다.
-진짜 그림이 준비되면 그 자리의 `figure`를 그림 파일로 바꾸고, 모두 바꾼 뒤에는 `Placeholder*` 파일을 지웁니다.
+인물마다 어떤 그림 파일을 어떤 동작으로 쓰는지는 `data/sprites.ts`의 표(`SpriteSheet`)가 정하고, 누가 어디에 서는지는
+`data/chapter1Scene.ts`가 그 표를 가리킵니다. 이야기는 무대에 오를 때(`Story.stage`) 그림을 모두 불러온 뒤 인물을 세웁니다.
+
+- 동료(볼프, 에다)는 대기·걷기를 네 방향으로 따로 그렸고, 공격은 오른쪽 하나만 그렸습니다. 전투 대형에서 아군은 늘 오른쪽을 보기 때문입니다.
+- 적은 왼쪽을 보는 그림 하나씩만 있고, 오른쪽으로 걸을 때만 뒤집습니다(무기 든 손이 없는 기계와 유령이라 어색하지 않습니다).
+- 오린과 동력로는 움직이지 않는 그림 한 장(`Prop`)입니다.
+- 그림은 `tools/slice.py`로 512px 칸에 잘라 `public/assets/sprites/<이름>/`에 webp로 넣습니다. 띠마다 그려진 크기가 조금씩 달라 `scale`로 키를 맞춥니다.
 
 ## 카툰 렌더링 모듈
 

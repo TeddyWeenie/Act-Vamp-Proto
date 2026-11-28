@@ -1,6 +1,6 @@
 import type { SpriteSheet } from '../../data/sprites';
 import type { BuildingPlacement, PropPlacement } from '../../data/town';
-import type { WalkableSpace, SpriteAnimator } from '../capabilities';
+import type { SpriteAnimator, StillImage, WalkableSpace } from '../capabilities';
 import type { CharacterController } from '../control/controller';
 import type { Character } from '../entities/Character';
 import type { Bounds } from '../logic/movement';
@@ -9,6 +9,12 @@ import type { ViewAngle } from '../logic/view';
 /** 스프라이트 표를 받아 장면에 세울 동작 그림을 만들어 주는 것. */
 export interface SpriteSource {
   create<Name extends string>(sheet: SpriteSheet<Name>, first: Name): Promise<SpriteAnimator<Name>>;
+}
+
+/** 그림 파일 한 장을 장면에 세울 수 있는 그림으로 만들어 주는 것. */
+export interface StillSource {
+  /** url의 그림을 월드 높이 height로 세운다. */
+  still(url: string, height: number): Promise<StillImage>;
 }
 
 /**

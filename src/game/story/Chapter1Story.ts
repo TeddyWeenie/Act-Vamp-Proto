@@ -7,18 +7,9 @@ import {
   QUESTS,
   REACTOR_FIRST,
 } from '../../data/chapter1';
-import {
-  AMBUSH_RADIUS,
-  COMPANIONS,
-  ORIN,
-  QUEST_HINTS,
-  REACTOR,
-  SENTINELS,
-  type ActorSpec,
-} from '../../data/chapter1Scene';
+import { AMBUSH_RADIUS, COMPANIONS, ORIN, QUEST_HINTS, REACTOR, SENTINELS } from '../../data/chapter1Scene';
 import { ENCOUNTERS } from '../../data/encounters';
 import { HERO_SPECS, START_SUPPLIES } from '../../data/party';
-import { PlaceholderFactory } from '../../render/PlaceholderFactory';
 import { Campaign } from '../../story/Campaign';
 import { FieldArena } from '../battle/Arena';
 import type { Performer } from '../battle/BattleActor';
@@ -28,6 +19,8 @@ import { Escort } from '../control/Escort';
 import { ScriptedController } from '../control/ScriptedController';
 import { Trail } from '../control/TrailFollow';
 import { BattleGround } from '../entities/BattleGround';
+import { CardinalHero } from '../entities/CardinalHero';
+import type { Character } from '../entities/Character';
 import { Prop } from '../entities/Prop';
 import { StandIn } from '../entities/StandIn';
 import { CardinalFacing } from '../logic/facing';
@@ -54,24 +47,32 @@ export class Chapter1Story implements Story, ExploreListener {
     private readonly formation: FormationShape,
   ) {}
 
-  stage(kit: StoryKit): Updatable {
-    const { world, hero, look, angle, space } = kit;
-    const art = new PlaceholderFactory(look, angle);
+  async stage(kit: StoryKit): Promise<Updatable> {
+    const { world, hero, look, angle, space, art } = kit;
 
-    for (const fixture of [ORIN, REACTOR]) {
-      world.add(new Prop(art.still(fixture.figure, fixture.height), fixture.site, look));
-    }
-    const walkOn = (spec: ActorSpec): Performer => {
-      const lead = new ScriptedController();
-      const sprite = art.figure(spec.figure, spec.body.height);
-      const facing = new CardinalFacing(angle.azimuth);
-      const body = world.add(new StandIn(sprite, spec.body, space, lead, spec.start, facing));
-      // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
+    const [fixtures, companionArt, foeArt] = await Promise.all([
+      Promise.all([ORIN, REACTOR].map((fixture) => art.still(fixture.image, fixture.height))),
+      Promise.all(COMPANIONS.map((spec) => art.create(spec.sheet, 'frontIdle'))),
+      Promise.all(SENTINELS.map((spec) => art.create(spec.sheet, 'idle'))),
+    ]);
+    [ORIN, REACTOR].forEach((fixture, i) => world.add(new Prop(fixtures[i]!, fixture.site, look)));
+
+    // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
+    const enter = (body: Character<string>, lead: ScriptedController): Performer => {
+      world.add(body);
       kit.sight.include(body);
       return { body, lead };
     };
-    const companions = COMPANIONS.map((spec) => ({ ...walkOn(spec), id: spec.id, lag: spec.lag }));
-    const foes = SENTINELS.map(walkOn);
+    const facing = () => new CardinalFacing(angle.azimuth);
+    const companions = COMPANIONS.map((spec, i) => {
+      const lead = new ScriptedController();
+      const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing());
+      return { ...enter(body, lead), id: spec.id, lag: spec.lag };
+    });
+    const foes = SENTINELS.map((spec, i) => {
+      const lead = new ScriptedController();
+      return enter(new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing()), lead);
+    });
     // 적은 첫 선택을 마친 뒤에 나타난다.
     for (const foe of foes) foe.body.setVisible(false);
     // 동료는 오린을 보고 서 있다.
@@ -100,6 +101,7 @@ export class Chapter1Story implements Story, ExploreListener {
           encounter: ENCOUNTERS.sentinels,
           cast: { allies, foes },
           ground: space,
+          sight: kit.sight,
           shape: this.formation,
           arena,
           screen: battle,
