@@ -94,7 +94,7 @@ const openField: WalkableSpace = {
   heightAt: () => 0,
 };
 
-function setup() {
+function setup(hasHurtArt = false) {
   const sprite = new FakeSprite();
   const controller = new ScriptedController();
   const hero = new CardinalHero(
@@ -104,6 +104,7 @@ function setup() {
     controller,
     { x: 0, z: 0 },
     new CardinalFacing(TOP.azimuth),
+    hasHurtArt,
   );
   const walk = (ix: number, iy: number) => {
     controller.intent = { dir: move(ix, iy), maxDistance: Infinity };
@@ -119,7 +120,7 @@ function setup() {
     hero.update(0.1);
     hero.update(0.1);
   };
-  return { sprite, walk, stop, attack };
+  return { sprite, hero, walk, stop, attack };
 }
 
 describe('4방향 주인공', () => {
@@ -158,6 +159,33 @@ describe('4방향 주인공', () => {
     second.walk(0, 1);
     second.attack();
     expect(second.sprite.clip).toBe('backAttack');
+  });
+});
+
+describe('맞았을 때 움찔하기', () => {
+  it('맞는 그림이 있으면 적 쪽(오른쪽)을 볼 때 움찔하고, 그림이 끝나면 다시 선다', () => {
+    const { sprite, hero, walk, stop } = setup(true);
+    walk(1, 0);
+    stop();
+    hero.wince();
+    expect(sprite.clip).toBe('rightHurt');
+    sprite.finished = true;
+    hero.update(0.1);
+    expect(sprite.clip).toBe('rightIdle');
+  });
+
+  it('맞는 그림이 없는 방향이나 그림이 없는 인물은 자세를 바꾸지 않는다', () => {
+    const left = setup(true);
+    left.walk(-1, 0);
+    left.stop();
+    left.hero.wince();
+    expect(left.sprite.clip).toBe('leftIdle');
+
+    const plain = setup();
+    plain.walk(1, 0);
+    plain.stop();
+    plain.hero.wince();
+    expect(plain.sprite.clip).toBe('rightIdle');
   });
 });
 

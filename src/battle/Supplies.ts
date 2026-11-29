@@ -34,6 +34,22 @@ export class Supplies {
     this.potionValue += gain.potions ?? 0;
   }
 
+  /** 은화와 혈정석이 값만큼 있는지. */
+  canAfford(price: Partial<SuppliesState>): boolean {
+    return (
+      this.goldValue >= (price.gold ?? 0) &&
+      this.shardValue >= (price.shards ?? 0) &&
+      this.potionValue >= (price.potions ?? 0)
+    );
+  }
+
+  /** 값을 치른다. 모자라면 아무것도 쓰지 않고 false. */
+  spend(price: Partial<SuppliesState>): boolean {
+    if (!this.canAfford(price)) return false;
+    this.add({ gold: -(price.gold ?? 0), shards: -(price.shards ?? 0), potions: -(price.potions ?? 0) });
+    return true;
+  }
+
   /** 회복약을 하나 쓴다. 없으면 false. */
   usePotion(): boolean {
     if (this.potionValue < 1) return false;

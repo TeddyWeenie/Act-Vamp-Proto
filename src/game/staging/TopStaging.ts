@@ -20,6 +20,7 @@ export class TopStaging implements Staging {
   /** 캐릭터가 화면 높이의 1/8쯤으로 보이는 거리. 건물과 한 그림으로 읽히게 한다. */
   readonly viewHeight = 13.5;
   readonly heroHeight = LUCIEN_CARDINAL.height;
+  readonly heroRadius = LUCIEN_TOP_BODY.radius;
 
   /**
    * elevationDegrees: 카메라가 지면에서 올라간 각도. 클수록 지붕이 많이 보이고 벽이 적게 보인다.
@@ -39,6 +40,7 @@ export class TopStaging implements Staging {
   ): Promise<Character<string>> {
     const sprite = await sprites.create(LUCIEN_CARDINAL, 'frontIdle');
     const facing = new CardinalFacing(this.angle.azimuth);
-    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing);
+    // 리시엔은 맞는 그림이 있다(전투에서 서는 오른쪽).
+    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing, true);
   }
 }

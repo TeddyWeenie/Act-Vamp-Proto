@@ -37,6 +37,22 @@ const HOUSE: BuildingKind = {
   ],
 };
 
+/** 룬 대장간. 문짝 없이 아치형 문간이 열려 있고, 문 앞 두 단 계단을 올라 들어간다. */
+const FORGE: BuildingKind = { model: '/assets/models/forge.glb' };
+
+/**
+ * 마을의 다른 건물들. 문짝과 문양은 벽에 평평하게 그려 넣어 3D로 바꿔도 뭉개지지 않게 했고,
+ * 벽에서 튀어나오는 작은 장식(간판, 등불)은 처음부터 그리지 않았다.
+ */
+const ARCHIVE: BuildingKind = { model: '/assets/models/archive.glb' };
+const INN: BuildingKind = { model: '/assets/models/inn.glb' };
+const BELL_TOWER: BuildingKind = { model: '/assets/models/belltower.glb' };
+const MILL: BuildingKind = { model: '/assets/models/mill.glb' };
+const SHOP: BuildingKind = { model: '/assets/models/shop.glb' };
+
+/** 대장간이 선 자리(광장 북쪽 줄). 문의 위치는 data/forgeScene.ts가 이 자리를 기준으로 잡는다. */
+export const FORGE_SITE = { x: 3.8, z: -8.6 } as const;
+
 /** 회색종 마을 광장의 임시 배치. 맵 설계가 정해지면 이 표만 바꾸면 된다. */
 export const TOWN: readonly BuildingPlacement[] = [
   { ...HOUSE, x: -7.2, z: -2.6, quarterTurns: 1, height: 4.3 },
@@ -54,13 +70,16 @@ export const TOWN: readonly BuildingPlacement[] = [
  * 집 높이는 문이 캐릭터 키와 비슷해지도록 잡았다. 캐릭터가 문보다 크면 그림을 오려 붙인 것처럼 보인다.
  */
 export const TOWN_TOP: readonly BuildingPlacement[] = [
-  { ...HOUSE, x: -11.4, z: -8.6, quarterTurns: 0, height: 7.6 },
-  { ...HOUSE, x: -3.8, z: -9.0, quarterTurns: 0, height: 7.2 },
-  { ...HOUSE, x: 3.8, z: -8.6, quarterTurns: 0, height: 8.0 },
-  { ...HOUSE, x: 11.4, z: -9.0, quarterTurns: 0, height: 7.2 },
-  { ...HOUSE, x: -14.6, z: 0.4, quarterTurns: 1, height: 7.2 },
+  // 북쪽 줄: 여관, 오린이 지키는 기록관, 대장간, 동력로 뒤의 종탑.
+  { ...INN, x: -11.4, z: -8.6, quarterTurns: 0, height: 7.6 },
+  { ...ARCHIVE, x: -3.8, z: -9.0, quarterTurns: 0, height: 7.8 },
+  { ...FORGE, ...FORGE_SITE, quarterTurns: 0, height: 7.4 },
+  { ...BELL_TOWER, x: 11.4, z: -9.0, quarterTurns: 0, height: 12.0 },
+  // 서쪽의 약재상과 동쪽의 민가는 광장을 본다.
+  { ...SHOP, x: -14.6, z: 0.4, quarterTurns: 1, height: 8.0 },
   { ...HOUSE, x: 14.6, z: 1.0, quarterTurns: 3, height: 7.6 },
-  { ...HOUSE, x: -6.2, z: 10.0, quarterTurns: 2, height: 7.6 },
+  // 남쪽 줄: 물레방아 집과 민가.
+  { ...MILL, x: -6.2, z: 10.0, quarterTurns: 2, height: 7.0 },
   { ...HOUSE, x: 6.0, z: 9.6, quarterTurns: 0, height: 7.2 },
 ];
 
@@ -113,10 +132,10 @@ const BARREL: PropKind = {
  * 나무 그늘 아래에서는 캐릭터도 함께 어두워진다. 빛 효과를 끄면(?air=off) 놓지 않는다.
  */
 export const TOWN_TOP_PROPS: readonly PropPlacement[] = [
-  { ...TREE, x: 1.2, z: -3.9 },
-  { ...FENCE, x: 7.1, z: -4.9 },
-  { ...FENCE, x: 8.4, z: -4.9 },
-  { ...BARREL, x: 6.3, z: -5.8 },
+  { ...TREE, x: 0.0, z: -3.2 },
+  { ...FENCE, x: 8.4, z: -3.4 },
+  { ...FENCE, x: 9.7, z: -3.4 },
+  { ...BARREL, x: 7.9, z: -4.5 },
   { ...BARREL, x: -1.5, z: -6.2 },
   { ...TREE, x: -8.6, z: -4.6 },
   { ...TREE, x: 9.4, z: 3.4 },

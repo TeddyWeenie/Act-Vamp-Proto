@@ -8,7 +8,13 @@ import type { Arena } from '../src/game/battle/Arena';
 import type { BattleActor, Performer } from '../src/game/battle/BattleActor';
 import { BattleScene } from '../src/game/battle/BattleScene';
 import type { HitReport, ImpactFeedback } from '../src/game/battle/Impact';
-import { CastStrike, CloseStrike, type StrikeStyle } from '../src/game/battle/StrikeStyle';
+import {
+  BellSlam,
+  BloodMoonThrust,
+  CastStrike,
+  CloseStrike,
+  type StrikeStyle,
+} from '../src/game/battle/StrikeStyle';
 import type { BattleEffects, ScreenProjector, SpriteAnimator } from '../src/game/capabilities';
 import { ScriptedController } from '../src/game/control/ScriptedController';
 import { StandIn } from '../src/game/entities/StandIn';
@@ -105,6 +111,19 @@ class FakeEffects implements BattleEffects {
     this.launches.push({ from: { ...from }, to: { ...to } });
     return { landed: true };
   }
+  readonly moons: Vec3[] = [];
+  readonly drains: { from: Vec3; to: Vec3 }[] = [];
+  readonly tolls: Vec3[] = [];
+  bloodMoon(at: Readonly<Vec3>): void {
+    this.moons.push({ ...at });
+  }
+  drain(from: Readonly<Vec3>, to: Readonly<Vec3>) {
+    this.drains.push({ from: { ...from }, to: { ...to } });
+    return { landed: true };
+  }
+  toll(at: Readonly<Vec3>): void {
+    this.tolls.push({ ...at });
+  }
 }
 
 /** 장면의 x를 화면 가로로, 높이를 화면 세로로 옮기는 가짜 카메라. */
@@ -125,7 +144,17 @@ const HOPELESS: EncounterSpec = {
   nextStage: 2,
 };
 
-function stage(options: { obstacle?: Footprint; shape?: FormationShape; encounter?: EncounterSpec } = {}) {
+interface StageOptions {
+  obstacle?: Footprint;
+  shape?: FormationShape;
+  encounter?: EncounterSpec;
+  /** 리시엔이 고유 기술을 혈월 찌르기로 연출하는지. */
+  signature?: boolean;
+  /** 적이 종지기의 내려치기로 때리는지. */
+  slam?: boolean;
+}
+
+function stage(options: StageOptions = {}) {
   const map = new CollisionMap(BOUNDS);
   if (options.obstacle) map.add({ footprint: options.obstacle });
   const bodies: StandIn[] = [];
@@ -140,7 +169,9 @@ function stage(options: { obstacle?: Footprint; shape?: FormationShape; encounte
   };
   // 리시엔과 볼프는 근접형, 에다는 원거리형이다.
   const allies = [walkOn({ x: 0, z: 0 }), walkOn({ x: -1.5, z: 0.4 }), walkOn({ x: -2.8, z: -0.3 }, far)];
-  const foes = [walkOn({ x: 4, z: 0.5 }), walkOn({ x: 4.6, z: -1.2 })];
+  if (options.signature) allies[0] = { ...allies[0]!, skills: { skill: new BloodMoonThrust(effects) } };
+  const foeStyle = options.slam ? new BellSlam(effects) : close;
+  const foes = [walkOn({ x: 4, z: 0.5 }, foeStyle), walkOn({ x: 4.6, z: -1.2 }, foeStyle)];
   const impact = new FakeImpact();
   const campaign = new Campaign(HERO_SPECS, START_SUPPLIES);
   campaign.choose('wolf');
@@ -347,5 +378,59 @@ describe('그 자리에서 벌어지는 전투 장면', () => {
     expect(impact.lands.length).toBeGreaterThan(0);
     // 쓰러뜨린 한 방은 쓰러졌다고 알려 준다.
     expect(impact.lands.some((land) => land.report.felled)).toBe(true);
+  });
+
+  it('고유 기술에 따로 정한 연출이 있으면 그 기술에만 그 연출을 쓴다', () => {
+    const { scene, screen, effects, impact, run } = stage({ signature: true });
+    scene.begin();
+    run(20);
+    expect(screen.offered?.name).toBe('리시엔');
+    // 기본 공격은 평소처럼 달려가 때릴 뿐, 붉은 달은 뜨지 않는다.
+    screen.orders!.command('attack');
+    run(3);
+    expect(impact.lands.length).toBeGreaterThan(0);
+    expect(effects.moons).toHaveLength(0);
+    expect(effects.drains).toHaveLength(0);
+  });
+
+  it('혈월 찌르기는 맞히는 자리에 붉은 달을 띄우고, 돌아온 뒤 대상의 기운을 리시엔에게 끌어온다', () => {
+    const { scene, screen, arena, effects, impact, run } = stage({ signature: true });
+    scene.begin();
+    run(20);
+    expect(screen.offered?.name).toBe('리시엔');
+    screen.orders!.command('skill');
+    for (let t = 0; t < 3 && impact.lands.length === 0; t += DT) run(DT);
+    // 맞는 순간 이미 대상의 가슴 높이에 달이 떠 있다.
+    expect(effects.moons).toHaveLength(1);
+    const target = impact.lands[0]!;
+    expect(effects.moons[0]!.x).toBeCloseTo(target.at.x, 1);
+    expect(effects.moons[0]!.y).toBeGreaterThan(BODY.height * 0.4);
+    run(3);
+    // 기운은 대상에게서 나와 제자리로 돌아온 리시엔에게 닿는다.
+    const home = arena.plan!.party[0]!;
+    expect(effects.drains).toHaveLength(1);
+    expect(effects.drains[0]!.from.x).toBeCloseTo(target.at.x, 1);
+    expect(effects.drains[0]!.to.x).toBeCloseTo(home.x, 1);
+    expect(effects.drains[0]!.to.z).toBeCloseTo(home.z, 1);
+  });
+
+  it('흡혈한 만큼을 리시엔 곁에 띄운다', () => {
+    const { scene, screen, run } = stage({ signature: true });
+    scene.begin();
+    run(20);
+    screen.orders!.command('skill');
+    run(4);
+    expect(screen.floats.some((text) => text.startsWith('흡혈 +'))).toBe(true);
+  });
+
+  it('종지기의 내려치기는 맞는 사람의 발밑에서 충격 고리를 퍼뜨린다', () => {
+    const { scene, effects, impact, run } = stage({ slam: true });
+    scene.begin();
+    run(60, () => 'guard');
+    expect(effects.tolls.length).toBeGreaterThan(0);
+    const toll = effects.tolls[0]!;
+    // 땅에서 퍼지므로 높이는 0이고, 맞은 사람이 선 자리에 생긴다.
+    expect(toll.y).toBe(0);
+    expect(impact.lands.some((land) => Math.hypot(land.at.x - toll.x, land.at.z - toll.z) < 0.1)).toBe(true);
   });
 });

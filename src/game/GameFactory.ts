@@ -18,6 +18,7 @@ import { BuildingFactory } from './entities/BuildingFactory';
 import { Ground } from './entities/Ground';
 import { MoveMarker } from './entities/MoveMarker';
 import { Prop } from './entities/Prop';
+import { RoomFactory } from './entities/RoomFactory';
 import { DomInput } from './input';
 import { towardCamera } from './logic/view';
 import type { Staging } from './staging/Staging';
@@ -60,9 +61,10 @@ export class GameFactory {
     const occlusion = new OcclusionSystem(towardCamera(angle.elevation, angle.azimuth));
     const world = new World(scene, collisions, occlusion);
 
-    const buildingFactory = new BuildingFactory(new ModelLibrary(), new TextureLibrary(), this.look);
+    const textures = new TextureLibrary();
+    const buildingFactory = new BuildingFactory(new ModelLibrary(), textures, this.look);
     // 키보드가 먼저고, 누르지 않을 때만 클릭한 곳으로 걸어간다.
-    const pointerMove = new PointerMove(input, view, collisions);
+    const pointerMove = new PointerMove(input, view, collisions, this.staging.heroRadius);
     const player = new PlayerController([new KeyboardMove(input, angle.azimuth), pointerMove], input);
     // 탐색 중에는 플레이어가, 대화와 전투 중에는 연출이 주인공을 움직인다.
     const heroLead = new ScriptedController();
@@ -108,6 +110,7 @@ export class GameFactory {
       input,
       look: this.look,
       art: sprites,
+      rooms: new RoomFactory(textures, this.look),
       angle,
       viewHeight,
     });

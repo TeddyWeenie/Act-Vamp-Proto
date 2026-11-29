@@ -17,6 +17,7 @@ export class QuarterStaging implements Staging {
   readonly bounds = TOWN_BOUNDS;
   readonly viewHeight = 8.6;
   readonly heroHeight = LUCIEN.height;
+  readonly heroRadius = LUCIEN_BODY.radius;
 
   async createHero(
     sprites: SpriteSource,

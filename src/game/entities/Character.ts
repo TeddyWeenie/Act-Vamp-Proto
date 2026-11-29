@@ -7,7 +7,7 @@ import {
   CHARACTER_STATES,
   type CharacterActions,
   type CharacterState,
-  type Pose,
+  type Stance,
 } from '../states/characterStates';
 import { Recoil } from '../logic/recoil';
 import { Entity } from './Entity';
@@ -37,7 +37,7 @@ export abstract class Character<Clip extends string>
   readonly occlusionHeights: readonly number[];
 
   private state: CharacterState = CHARACTER_STATES.idle;
-  private pose: Pose = 'idle';
+  private pose: Stance = 'idle';
   private current: Vec2;
   private direction: Facing;
   private fallen = false;
@@ -99,7 +99,7 @@ export abstract class Character<Clip extends string>
     this.controller.stop();
   }
 
-  show(pose: Pose, restart = false): void {
+  show(pose: Stance, restart = false): void {
     this.pose = pose;
     this.sprite.play(this.clipFor(pose, this.direction), restart);
   }
@@ -122,6 +122,13 @@ export abstract class Character<Clip extends string>
   /** 맞아서 dir 쪽으로 distance만큼 밀렸다가 돌아온다. 실제 자리는 그대로이고 보이는 자리만 움직인다. */
   recoil(dir: Readonly<Vec2>, distance: number): void {
     this.recoilMotion.push(dir, distance);
+  }
+
+  /** 맞아서 움찔한다. 맞는 그림이 있는 캐릭터만 그 그림을 한 번 보여 주고, 끝나면 다시 선다. */
+  wince(): void {
+    if (this.fallen || !this.winces(this.direction)) return;
+    this.state = CHARACTER_STATES.hurt;
+    this.state.enter(this);
   }
 
   /** 맞은 순간 몸이 하얗게 번쩍인다. */
@@ -159,5 +166,10 @@ export abstract class Character<Clip extends string>
   }
 
   /** 자세와 방향에 맞는 그림 이름. 가진 그림이 캐릭터마다 달라서 하위 클래스가 정한다. */
-  protected abstract clipFor(pose: Pose, facing: Readonly<Facing>): Clip;
+  protected abstract clipFor(pose: Stance, facing: Readonly<Facing>): Clip;
+
+  /** 지금 방향에 맞는 그림이 있는지. 없으면 맞아도 움찔하는 그림 없이 밀리고 번쩍이기만 한다. */
+  protected winces(_facing: Readonly<Facing>): boolean {
+    return false;
+  }
 }

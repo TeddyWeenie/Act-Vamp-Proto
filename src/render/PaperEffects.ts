@@ -156,6 +156,53 @@ class RuneBolt extends Spark implements Flight {
   }
 }
 
+/** 빨려 드는 기운 한 점이 떠나기 전 기다리는 시간의 폭(초), 날아가는 시간(초), 옆으로 휘는 정도. */
+const DRAIN_SPREAD = 0.22;
+const DRAIN_SECONDS = 0.45;
+const DRAIN_BEND = 0.9;
+const DRAIN_MOTES = 9;
+
+/** 맞은 자리에서 리시엔에게 휘어 날아가는 붉은 기운 한 점. 늦게 떠나는 것일수록 다른 쪽으로 휜다. */
+class Mote extends Spark {
+  private arrived = false;
+  private readonly bend: Vec3;
+
+  constructor(
+    texture: Texture,
+    tint: string,
+    size: number,
+    private readonly from: Readonly<Vec3>,
+    private readonly to: Readonly<Vec3>,
+    private readonly delay: number,
+    side: number,
+  ) {
+    super(texture, tint, size);
+    this.bend = { x: 0, y: 0.6 + Math.random() * 0.6, z: side * DRAIN_BEND };
+    this.sprite.visible = false;
+    this.place(from);
+  }
+
+  get landed(): boolean {
+    return this.arrived;
+  }
+
+  protected advance(dt: number): boolean {
+    const k = Math.min(1, Math.max(0, (this.age - this.delay) / DRAIN_SECONDS));
+    this.sprite.visible = this.age >= this.delay;
+    const ease = k * k * (3 - 2 * k);
+    const lift = Math.sin(Math.PI * ease);
+    this.place({
+      x: this.from.x + (this.to.x - this.from.x) * ease + this.bend.x * lift,
+      y: this.from.y + (this.to.y - this.from.y) * ease + this.bend.y * lift,
+      z: this.from.z + (this.to.z - this.from.z) * ease + this.bend.z * lift,
+    });
+    this.sprite.material.rotation += 6 * dt;
+    if (k < 1) return true;
+    this.arrived = true;
+    return false;
+  }
+}
+
 /** 튀는 것의 종류마다 조각 색, 조각 수, 조각 크기, 별의 색과 크기, 고리를 함께 띄울지. */
 interface BurstStyle {
   readonly colors: readonly string[];
@@ -297,6 +344,29 @@ class PaperCuts {
     g.fill();
   });
 
+  /** 붉은 초승달. 큰 원에서 조금 비켜 난 원을 오려 낸 모양에 짙은 테두리. */
+  readonly crescent = this.draw(256, (g, s) => {
+    const c = s / 2;
+    g.beginPath();
+    g.arc(c, c, s * 0.44, 0, Math.PI * 2);
+    g.arc(c + s * 0.17, c - s * 0.08, s * 0.37, 0, Math.PI * 2, true);
+    g.fillStyle = '#ffffff';
+    g.fill('evenodd');
+    g.lineWidth = s * 0.025;
+    g.strokeStyle = '#2b1f24';
+    g.stroke();
+  });
+
+  /** 가늘고 긴 베기 자국. 가운데가 두껍고 양 끝이 뾰족하다. */
+  readonly slash = this.draw(256, (g, s) => {
+    g.beginPath();
+    g.moveTo(s * 0.04, s * 0.5);
+    g.quadraticCurveTo(s * 0.5, s * 0.36, s * 0.96, s * 0.5);
+    g.quadraticCurveTo(s * 0.5, s * 0.58, s * 0.04, s * 0.5);
+    g.fillStyle = '#ffffff';
+    g.fill();
+  });
+
   private draw(size: number, paint: (g: CanvasRenderingContext2D, size: number) => void): Texture {
     const canvas = document.createElement('canvas');
     canvas.width = size;
@@ -355,6 +425,87 @@ export class PaperEffects extends Entity implements BattleEffects {
     );
     this.add(bolt);
     return bolt;
+  }
+
+  bloodMoon(at: Readonly<Vec3>): void {
+    // 초승달은 대상 뒤 조금 위에 크게 떠올랐다가 천천히 옅어진다.
+    const moon = { x: at.x, y: at.y + 0.6, z: at.z - 0.4 };
+    this.add(new Flare(this.cuts.crescent, '#b3122e', 2.6, moon, 0.7, 0.5, 1.1));
+    this.add(new Flare(this.cuts.crescent, '#ff8a8a', 1.6, moon, 0.45, 0.4, 0.9));
+    // 세 번 엇갈려 찌른 자국.
+    for (let i = 0; i < 3; i++) {
+      const cut = new Flare(
+        this.cuts.slash,
+        i === 1 ? '#ffffff' : '#e23a4e',
+        1.7,
+        at,
+        0.28 + i * 0.05,
+        0.6,
+        1.25,
+      );
+      cut.sprite.material.rotation = -0.5 + i * 0.5 + (Math.random() - 0.5) * 0.2;
+      this.add(cut);
+    }
+  }
+
+  drain(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight {
+    const motes: Mote[] = [];
+    for (let i = 0; i < DRAIN_MOTES; i++) {
+      const color = i % 3 === 0 ? '#ffd0d6' : i % 3 === 1 ? '#e23a4e' : '#8f1028';
+      const side = (i % 2 === 0 ? 1 : -1) * (0.3 + Math.random() * 0.7);
+      const mote = new Mote(
+        this.cuts.shard,
+        color,
+        0.16 + Math.random() * 0.1,
+        from,
+        to,
+        (i / DRAIN_MOTES) * DRAIN_SPREAD,
+        side,
+      );
+      motes.push(mote);
+      this.add(mote);
+    }
+    const arrive = new Flare(this.cuts.ring, '#e23a4e', 1.1, to, 0.3, 0.4, 1.3);
+    let shown = false;
+    const effects = this;
+    return {
+      get landed(): boolean {
+        const done = motes.every((mote) => mote.landed);
+        if (done && !shown) {
+          shown = true;
+          effects.add(arrive);
+        }
+        return done;
+      },
+    };
+  }
+
+  toll(at: Readonly<Vec3>): void {
+    const ground = { x: at.x, y: at.y + 0.15, z: at.z };
+    this.add(new Flare(this.cuts.ring, '#ffb25a', 2.4, ground, 0.42, 0.3, 1.8));
+    this.add(new Flare(this.cuts.ring, '#bdb3a8', 3.2, ground, 0.6, 0.2, 1.4));
+    this.add(new Flare(this.cuts.star, '#ffd49a', 1.6, { ...ground, y: ground.y + 0.4 }, 0.22, 1.1, 0.8));
+    for (let i = 0; i < 14; i++) {
+      const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+      const speed = 3 + Math.random() * 3;
+      const velocity = {
+        x: Math.cos(angle) * speed,
+        y: 3 + Math.random() * 3,
+        z: Math.sin(angle) * speed * 0.6,
+      };
+      const color = i % 3 === 0 ? '#ff8a2a' : i % 3 === 1 ? '#8a7f78' : '#d9cfc4';
+      this.add(
+        new Shard(
+          this.cuts.shard,
+          color,
+          0.18 + Math.random() * 0.14,
+          ground,
+          velocity,
+          0.5 + Math.random() * 0.3,
+          14,
+        ),
+      );
+    }
   }
 
   override update(dt: number): void {

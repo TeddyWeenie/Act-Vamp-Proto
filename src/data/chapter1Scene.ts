@@ -4,6 +4,8 @@ import type { PropSite } from '../game/entities/Prop';
 import type { Vec2 } from '../game/logic/view';
 import type { Pose } from '../game/states/characterStates';
 import {
+  BELLKEEPER,
+  BLOOD_WARDEN,
   EDDA_CARDINAL,
   RIFT_ECHO,
   SENTINEL,
@@ -112,13 +114,48 @@ export const SENTINELS: readonly ActorSpec<Pose>[] = [
   },
 ];
 
+/**
+ * 동력로 핵심부의 보스전에 나오는 적. 첫 승리 뒤 동력로에 들어가면 봉인 안에서 깨어난다.
+ * 보스는 철퇴로 내려치는 근접형이라 아군 쪽으로 걸어 나와 때린다.
+ */
+export const CORE_GUARDS: readonly ActorSpec<Pose>[] = [
+  {
+    id: 'e0',
+    sheet: BELLKEEPER,
+    body: { speed: 3.6, radius: 0.85, height: BELLKEEPER.height },
+    start: { x: 11.0, z: -2.6 },
+    reach: 'close',
+  },
+  {
+    id: 'e1',
+    sheet: BLOOD_WARDEN,
+    body: { speed: 4.6, radius: 0.5, height: BLOOD_WARDEN.height },
+    start: { x: 9.2, z: -0.6 },
+    reach: 'close',
+  },
+];
+
+/** 동력로 앞에서 핵심부로 들어가는 자리. 첫 승리 뒤에만 열리고, 다가가서 E를 누르면 들어간다. */
+export const CORE_GATE: {
+  readonly centre: Vec2;
+  readonly radius: number;
+  readonly prompt: string;
+  readonly replayPrompt: string;
+} = {
+  centre: { x: 11.4, z: -3.0 },
+  radius: 2.6,
+  prompt: '동력로 핵심부로 들어가기',
+  /** 보스를 쓰러뜨린 뒤 같은 자리에서 결말을 다시 볼 때의 안내. */
+  replayPrompt: '결말 다시 보기',
+};
+
 /** 적 무리에 이만큼 다가가면 싸움이 붙는다. */
 export const AMBUSH_RADIUS = 4.2;
 
 /** 진행 단계마다 덧붙이는 길 안내. 마을 배치가 임시라서 대사에 나오는 방향과 다를 수 있어 따로 알려 준다. */
 export const QUEST_HINTS: readonly string[] = [
   '오린은 광장 서쪽에 서 있습니다.',
-  '동력로는 광장 동쪽 끝에 있습니다.',
-  '지금 만든 분량은 여기까지입니다. 다음은 대장간과 핵심부 전투입니다.',
-  '',
+  '동력로는 광장 동쪽 끝에 있습니다. 집 앞의 주민들도 그날 밤의 단서를 알고 있습니다.',
+  '룬 대장간은 광장 북쪽, 모루 간판이 걸린 집입니다. 핵심부 입구는 동력로 바로 옆입니다. 물레방앗간 서쪽 빈터도 살펴보세요.',
+  '동력로 옆 핵심부 입구에서 결말을 다시 볼 수 있습니다. J를 누르면 여행 수첩이 펴집니다.',
 ];

@@ -4,7 +4,7 @@ import type { CharacterController } from '../control/controller';
 import { CardinalFacing, type FacingRule } from '../logic/facing';
 import type { Facing } from '../logic/movement';
 import type { Vec2 } from '../logic/view';
-import type { Pose } from '../states/characterStates';
+import type { Stance } from '../states/characterStates';
 import { Character, type CharacterBody } from './Character';
 
 interface DirectionClips {
@@ -14,10 +14,12 @@ interface DirectionClips {
   readonly right: CardinalClip;
 }
 
-const CLIPS: Readonly<Record<Pose, DirectionClips>> = {
+const CLIPS: Readonly<Record<Stance, DirectionClips>> = {
   idle: { front: 'frontIdle', back: 'backIdle', left: 'leftIdle', right: 'rightIdle' },
   walk: { front: 'frontWalk', back: 'backWalk', left: 'leftWalk', right: 'rightWalk' },
   attack: { front: 'frontAttack', back: 'backAttack', left: 'leftAttack', right: 'rightAttack' },
+  // 맞는 그림은 전투에서 서는 방향(오른쪽, 적 쪽)만 그렸다. 다른 방향에서는 움찔하지 않는다(winces).
+  hurt: { front: 'frontIdle', back: 'backIdle', left: 'leftIdle', right: 'rightHurt' },
 };
 
 /**
@@ -32,13 +34,19 @@ export class CardinalHero extends Character<CardinalClip> {
     controller: CharacterController,
     start: Readonly<Vec2>,
     facing: FacingRule = new CardinalFacing(),
+    /** 맞는 그림(오른쪽)이 있는지. 없으면 맞아도 밀리고 번쩍이기만 한다. */
+    private readonly hasHurtArt = false,
   ) {
     super(sprite, body, space, controller, start, facing);
   }
 
-  protected clipFor(pose: Pose, facing: Readonly<Facing>): CardinalClip {
+  protected clipFor(pose: Stance, facing: Readonly<Facing>): CardinalClip {
     const views = CLIPS[pose];
     if (facing.side) return facing.left ? views.left : views.right;
     return facing.back ? views.back : views.front;
+  }
+
+  protected override winces(facing: Readonly<Facing>): boolean {
+    return this.hasHurtArt && facing.side === true && !facing.left;
   }
 }

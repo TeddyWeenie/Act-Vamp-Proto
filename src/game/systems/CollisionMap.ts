@@ -8,12 +8,24 @@ import type { Vec2 } from '../logic/view';
  */
 const FOOT_SPREAD = 0.7;
 
-/** 맵의 경계, 장애물, 딛고 올라설 것을 모아 두고, 걸음이 어디서 멈추고 발이 얼마나 높이 놓이는지 계산한다. */
+/**
+ * 맵의 경계, 장애물, 딛고 올라설 것을 모아 두고, 걸음이 어디서 멈추고 발이 얼마나 높이 놓이는지 계산한다.
+ * 걸을 수 있는 구역은 여러 개일 수 있다(마을, 건물 안). 구역끼리는 이어져 있지 않아서,
+ * 걸음은 지금 선 구역 안에서만 움직이고 다른 구역으로는 문(이야기의 장면)을 지나야 옮겨 간다.
+ */
 export class CollisionMap implements WalkableSpace {
   private readonly footprints: Footprint[] = [];
   private readonly raised: Raised[] = [];
+  private readonly areas: Bounds[];
 
-  constructor(private readonly bounds: Bounds) {}
+  constructor(bounds: Bounds) {
+    this.areas = [bounds];
+  }
+
+  /** 따로 떨어진 걸을 수 있는 구역(건물 안 같은 곳)을 더한다. */
+  addArea(bounds: Bounds): void {
+    this.areas.push(bounds);
+  }
 
   add(obstacle: Obstacle): void {
     this.footprints.push(obstacle.footprint);
@@ -35,7 +47,7 @@ export class CollisionMap implements WalkableSpace {
   }
 
   move(from: Readonly<Vec2>, dir: Readonly<Vec2>, distance: number, radius: number): Vec2 {
-    return step(from, dir, distance, radius, this.footprints, this.bounds);
+    return step(from, dir, distance, radius, this.footprints, this.areaOf(from));
   }
 
   /**
@@ -43,17 +55,51 @@ export class CollisionMap implements WalkableSpace {
    * 전투 대형의 자리를 고를 때 써서, 캐릭터가 벽이나 계단에 파묻힌 채 서지 않게 한다.
    */
   isClear(point: Readonly<Vec2>, radius: number): boolean {
-    const { minX, maxX, minZ, maxZ } = this.bounds;
-    if (point.x - radius < minX || point.x + radius > maxX) return false;
-    if (point.z - radius < minZ || point.z + radius > maxZ) return false;
+    const inside = this.areas.some(
+      ({ minX, maxX, minZ, maxZ }) =>
+        point.x - radius >= minX &&
+        point.x + radius <= maxX &&
+        point.z - radius >= minZ &&
+        point.z + radius <= maxZ,
+    );
+    if (!inside) return false;
     if (this.heightAt(point, radius) > 0) return false;
     return this.footprints.every((box) => !overlapsFootprint(point, radius, box));
   }
 
-  clamp(point: Readonly<Vec2>): Vec2 {
-    return {
-      x: Math.max(this.bounds.minX, Math.min(point.x, this.bounds.maxX)),
-      z: Math.max(this.bounds.minZ, Math.min(point.z, this.bounds.maxZ)),
-    };
+  /** 걸어 들어갈 수 있는 자리인지: isClear와 같지만 계단 위도 된다(벽과 소품만 막는다). */
+  isWalkable(point: Readonly<Vec2>, radius: number): boolean {
+    const inside = this.areas.some(
+      ({ minX, maxX, minZ, maxZ }) =>
+        point.x >= minX && point.x <= maxX && point.z >= minZ && point.z <= maxZ,
+    );
+    return inside && this.footprints.every((box) => !overlapsFootprint(point, radius, box));
   }
+
+  /** 가장 가까운 구역 안쪽으로 당긴 위치. */
+  clamp(point: Readonly<Vec2>): Vec2 {
+    return clampTo(point, this.areaOf(point));
+  }
+
+  /** point가 들어 있는 구역. 어느 구역에도 없으면 가장 가까운 구역. */
+  private areaOf(point: Readonly<Vec2>): Bounds {
+    let best = this.areas[0]!;
+    let bestGap = Infinity;
+    for (const area of this.areas) {
+      const near = clampTo(point, area);
+      const gap = Math.hypot(near.x - point.x, near.z - point.z);
+      if (gap < bestGap) {
+        best = area;
+        bestGap = gap;
+      }
+    }
+    return best;
+  }
+}
+
+function clampTo(point: Readonly<Vec2>, area: Bounds): Vec2 {
+  return {
+    x: Math.max(area.minX, Math.min(point.x, area.maxX)),
+    z: Math.max(area.minZ, Math.min(point.z, area.maxZ)),
+  };
 }

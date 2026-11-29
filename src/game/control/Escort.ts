@@ -37,6 +37,16 @@ export class Escort implements Updatable {
     for (const follower of this.followers) follower.lead.travel(null);
   }
 
+  /**
+   * 문을 지나 다른 곳으로 옮겨 간 뒤에 부른다. 지나온 길을 지우고, 따라 걷던 동료를 새 자리에 세운다.
+   * 아직 합류하지 않아 따라 걷지 않는 동료는 제자리에 둔다.
+   */
+  regroup(spots: readonly Readonly<Vec2>[]): void {
+    this.trail.reset();
+    if (!this.following) return;
+    this.followers.forEach((follower, i) => follower.body.placeAt(spots[i] ?? this.trail.head));
+  }
+
   update(dt: number): void {
     this.trail.update(dt);
     if (!this.following) return;

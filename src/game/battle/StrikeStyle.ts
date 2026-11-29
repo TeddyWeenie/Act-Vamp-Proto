@@ -1,9 +1,11 @@
-import type { BattleEffects } from '../capabilities';
+import type { BattleEffects, Flight } from '../capabilities';
 import type { BattleActor } from './BattleActor';
-import type { Beat } from './beats';
+import type { Beat, Hold } from './beats';
 
 /** 무기를 휘두르기 시작해서 맞는 순간까지의 시간(초). 공격 그림의 네 번째 칸(초당 12칸)이다. */
 export const STRIKE_LEAD = 0.25;
+/** 혈월 찌르기에서 초승달이 떠오르는 때(휘두르기 시작부터 맞는 순간까지 중 이 비율). */
+const MOON_RISE = 0.4;
 
 /** 공격하는 방식의 이름. 장면 자료는 이 이름만 적고, 이야기가 알맞은 방식을 짝지어 준다. */
 export type Reach = 'close' | 'far';
@@ -68,5 +70,78 @@ export class CastStrike implements StrikeStyle {
 
   followThrough(): Beat[] {
     return [];
+  }
+}
+
+/** 기다림 하나: 효과가 다 닿을 때까지. */
+function untilLanded(flight: Flight): Hold {
+  return {
+    get done() {
+      return flight.landed;
+    },
+  };
+}
+
+/**
+ * 리시엔의 고유 기술 「혈월 찌르기」. 달려가 찌르는 순간 대상 뒤에 붉은 초승달이 떠오르고 세 번 엇갈린 베기 자국이 남는다.
+ * 제자리로 돌아온 뒤, 찌른 자리에서 붉은 기운이 리시엔에게 빨려 들어간다(흡혈). 그 뒤에 회복한 숫자가 뜬다.
+ */
+export class BloodMoonThrust implements StrikeStyle {
+  private readonly close = new CloseStrike();
+  /** 찌른 대상. 돌아온 뒤 기운이 여기서 날아온다. 한 번에 한 공격만 연출하므로 하나만 기억한다. */
+  private target: BattleActor | null = null;
+
+  constructor(private readonly effects: BattleEffects) {}
+
+  windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
+    const target = targets[0];
+    this.target = target ?? null;
+    if (!target) return [];
+    return [
+      () => attacker.charge(target),
+      () => {
+        attacker.face(target);
+        attacker.strike();
+        return STRIKE_LEAD * MOON_RISE;
+      },
+      () => {
+        this.effects.bloodMoon(target.chest);
+        return STRIKE_LEAD * (1 - MOON_RISE);
+      },
+    ];
+  }
+
+  followThrough(attacker: BattleActor): Beat[] {
+    const target = this.target;
+    this.target = null;
+    const back = this.close.followThrough(attacker);
+    if (!target) return back;
+    return [...back, () => untilLanded(this.effects.drain(target.chest, attacker.chest))];
+  }
+}
+
+/**
+ * 재의 종지기의 철퇴 내려치기. 달려가 내려친 자리에서 잿빛 충격 고리가 퍼지고 불티가 튄다.
+ * 맞는 순간과 같은 박자에 고리가 퍼지도록 내려치는 칸(네 번째)에 맞춘다.
+ */
+export class BellSlam implements StrikeStyle {
+  private readonly close = new CloseStrike();
+
+  constructor(private readonly effects: BattleEffects) {}
+
+  windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
+    const target = targets[0];
+    if (!target) return [];
+    return [
+      ...this.close.windUp(attacker, targets),
+      () => {
+        this.effects.toll(target.feet);
+        return 0;
+      },
+    ];
+  }
+
+  followThrough(attacker: BattleActor): Beat[] {
+    return this.close.followThrough(attacker);
   }
 }

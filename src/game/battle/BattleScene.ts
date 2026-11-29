@@ -39,8 +39,6 @@ export interface BattleSetup {
 
 /** 대형의 자리가 비었는지 볼 때 쓰는 발밑 반지름. 몸 너비보다 넉넉하게 잡아 벽이나 소품에 붙어 서지 않게 한다. */
 const CLEARANCE = 1.0;
-/** 대형 자리가 가리는지 볼 때 세워 보는 키. 가장 큰 사람(파수기)에 맞춘다. */
-const SIGHT_HEIGHT = 2.9;
 /** 대형을 세울 자리를 찾는 거리. 만난 자리에서 이보다 멀리 가지 않는다. */
 const SEARCH_RADIUS = 8;
 /** 자리로 걸어가는 데 주는 시간(초). 넘기면 자리로 바로 옮긴다. */
@@ -90,18 +88,20 @@ export class BattleScene implements StoryScene, BattleOrders {
     this.snapshot = campaign.save();
     this.battle = campaign.engage(encounter);
     this.allies = this.battle.party.map((member, i) => {
-      const { body, lead, style } = cast.allies[i]!;
-      return new AllyActor(member, body, lead, style, ground);
+      const { body, lead, style, skills } = cast.allies[i]!;
+      return new AllyActor(member, body, lead, style, ground, skills);
     });
     this.foes = this.battle.enemies.map((enemy, i) => {
-      const { body, lead, style } = cast.foes[i]!;
-      return new FoeActor(enemy, body, lead, style, ground);
+      const { body, lead, style, skills } = cast.foes[i]!;
+      return new FoeActor(enemy, body, lead, style, ground, skills);
     });
     for (const actor of [...this.allies, ...this.foes]) {
       this.actors.set(actor.combatant.id, actor);
       actor.refresh();
     }
 
+    // 대형 자리가 가리는지는 가장 큰 사람(보스)의 키로 본다.
+    const tallest = Math.max(...[...this.actors.values()].map((actor) => actor.height));
     this.plan = findClearFormation(
       this.meetingPoint(),
       this.allies.length,
@@ -109,7 +109,7 @@ export class BattleScene implements StoryScene, BattleOrders {
       (point) => ground.isClear(point, CLEARANCE),
       shape,
       SEARCH_RADIUS,
-      (point) => sight.isInSight(point, SIGHT_HEIGHT),
+      (point) => sight.isInSight(point, tallest),
     );
     this.allies.forEach((actor, i) => actor.moveTo(this.plan.party[i]!));
     this.foes.forEach((actor, i) => actor.moveTo(this.plan.enemies[i]!));
@@ -141,7 +141,7 @@ export class BattleScene implements StoryScene, BattleOrders {
     }
     this.setup.screen.offer(null);
     this.setup.screen.say(`${actor.name} · ${result.command.name}`);
-    this.present(result.events);
+    this.present(result.events, id);
   }
 
   aim(enemy: Enemy): void {
@@ -201,7 +201,7 @@ export class BattleScene implements StoryScene, BattleOrders {
   }
 
   /** 규칙이 내놓은 일들을 연출 토막으로 바꿔 줄 세운다. 한 사람이 잇달아 때린 일들은 공격 한 번으로 묶는다. */
-  private present(events: readonly BattleEvent[]): void {
+  private present(events: readonly BattleEvent[], command: CommandId | null = null): void {
     const { screen } = this.setup;
     for (let i = 0; i < events.length; i++) {
       const event = events[i]!;
@@ -222,7 +222,7 @@ export class BattleScene implements StoryScene, BattleOrders {
             hits.push(next);
             i++;
           }
-          this.strike(hits);
+          this.strike(hits, command);
           break;
         }
         case 'heal': {
@@ -254,7 +254,7 @@ export class BattleScene implements StoryScene, BattleOrders {
    * 공격 한 번: 공격하는 방식대로 다가가거나 쏘고(windUp), 대상마다 맞는 순간을 보여 준 뒤, 제자리로 돌아온다(followThrough).
    * 쓰러진 모습은 맞는 순간의 넉백과 번쩍임을 다 보여 준 다음에 맞춘다.
    */
-  private strike(hits: readonly HitEvent[]): void {
+  private strike(hits: readonly HitEvent[], command: CommandId | null): void {
     const attacker = this.actors.get(hits[0]!.actor);
     const targets = hits.map((hit) => this.actors.get(hit.target));
     if (attacker) {
@@ -265,7 +265,7 @@ export class BattleScene implements StoryScene, BattleOrders {
         });
       }
       const aimed = [...new Set(targets.filter((target): target is BattleActor => target !== undefined))];
-      this.beats.push(...attacker.style.windUp(attacker, aimed));
+      this.beats.push(...attacker.styleFor(command).windUp(attacker, aimed));
     }
     hits.forEach((hit, n) => {
       const target = targets[n];
@@ -275,7 +275,7 @@ export class BattleScene implements StoryScene, BattleOrders {
         return last ? IMPACT_SECONDS : CHAIN_SECONDS;
       });
     });
-    if (attacker) this.beats.push(...attacker.style.followThrough(attacker));
+    if (attacker) this.beats.push(...attacker.styleFor(command).followThrough(attacker));
     this.beats.push(() => {
       for (const target of targets) target?.refresh();
       return 0;

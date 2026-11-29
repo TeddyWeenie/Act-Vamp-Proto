@@ -9,7 +9,8 @@
 src/
   main.ts                  시작점. 화면(DOM)과 이야기를 만들어 GameFactory에 넘기고 게임을 실행한다
   battle/                  전투 규칙: Combatant(아군 PartyMember, 적 Enemy), Command(기술), Battle(한 판의 진행), Supplies
-  story/                   이야기의 수치와 진행: Campaign(일행, 물자, 단계), Conversation(대화 한 묶음)
+  story/                   이야기의 수치와 진행: Campaign(일행, 물자, 단계, 야영), Conversation(대화 한 묶음)
+  progress/                전투 밖의 성장과 기록: Forge(장비 강화·무기 바꿔 들기), SaveCodec(저장 글자 ↔ 상태, 검증), SaveSlot(저장·이어하기), SaveStore(저장소 약속과 구현)
   core/rules.js            3D 프로토타입의 전투 규칙 원본. 새 클래스와 결과가 같은지 견주는 기준으로 남겨 둔다
   data/                    바꿔 끼우는 내용: 대사, 스프라이트 표, 마을 배치, 캐릭터 수치, 전투 구성, 장면 배치
   game/
@@ -19,12 +20,12 @@ src/
     Sequence.ts            여러 가지를 순서대로 진행시킨다(이야기 → 월드)
     capabilities.ts        객체끼리 주고받는 약속(작은 인터페이스들)
     input.ts               키보드와 포인터 입력
-    entities/              장면에 놓이는 것: Entity, Character, CardinalHero, StandIn, Building, Prop, Ground, BattleGround
+    entities/              장면에 놓이는 것: Entity, Character, CardinalHero, StandIn, Building, Prop, Ground, BattleGround, Room(건물 안의 방)
     states/                캐릭터의 행동 상태: 대기, 걷기, 공격
     control/               캐릭터를 조종하는 방법: 키보드, 클릭, 플레이어, 연출(Scripted), 갈아 끼우기(Switch), 따라 걷기(Trail, Escort)
     systems/               여러 객체에 걸친 규칙: 충돌 지도, 가림 검사, 카메라 초점
     staging/               카메라 구도와 그에 딸린 그림·배치의 묶음: Staging, QuarterStaging, TopStaging
-    story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story)
+    story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene, PassageScene, ForgeScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story), 대장간 조립(ForgeWing), 마을 주민·곁가지 전투 조립(VillageWing)
     battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena, StrikeStyle(공격 방식), ImpactDirector(타격감)
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
   render/                  화면 표현: 카메라, 스프라이트, 모델 보관소
@@ -33,7 +34,7 @@ src/
     InkLook.ts             비교용(?look=ink). 기본 화면에 건물 테두리 선만 더한다
     CartoonSceneLook.ts    카툰 화면. cartoon 모듈을 게임의 약속에 맞춰 잇는다
     cartoon/               카툰 렌더링 모듈(명암, 외곽선, 색 평탄화, 조명, 색 보정). 수치는 settings.ts
-  ui/                      HTML로 그리는 화면: 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내
+  ui/                      HTML로 그리는 화면: 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내, 대장간 화면, 문을 지날 때의 막
 tests/                     단위 테스트
 ```
 
@@ -107,6 +108,8 @@ BaseLook (추상)
 
 - 필드는 모두 `private`이고, 밖에서 필요한 값만 읽기 전용 getter로 내놓습니다(`Character.position`, `Building.opacity`, `PointerMove.destination`).
 - 상태 클래스는 `CharacterActions`라는 좁은 창구로만 캐릭터를 다룹니다. 캐릭터의 스프라이트나 충돌 공간을 직접 만지지 못합니다.
+- 장비 강화 단계와 무기 형태는 `PartyMember` 안에 감춰 두고, 값을 치르는 일은 `Forge`만 합니다. `Forge`는 물자(`Supplies.spend`)가 모자라면 아무것도 바꾸지 않습니다. 강화된 공격력과 배리어 한도는 `PartyMember`가 스스로 계산합니다.
+- 저장 파일을 믿을 수 있는지는 `SaveCodec`만 판단합니다. 깨졌거나 말이 안 되는 값(레벨 0, 강화 +4, 일행 순서 바뀜, 선택 없이 진행된 단계)은 통째로 버리고, 불러오기는 아무것도 바꾸지 않습니다. 한도를 넘는 생명력·배리어·마력은 `PartyMember.load`가 한도로 깎습니다.
 - 전투 수치(`Combatant`의 생명력, 배리어, 행동 게이지)는 밖에서 직접 고치지 못하고 `takeDamage`, `heal`, `charge` 같은 행동으로만 바뀝니다. 전투에서 지면 `Campaign.save()`로 떠 둔 상태를 `load()`로 되돌립니다.
 - 대화가 어디까지 왔는지는 `Conversation`만 알고, 대화창(`DialogueView`)은 그것을 그리기만 합니다.
 - 캐릭터는 "왼쪽을 본다"는 사실만 스프라이트에 알립니다(`SpriteAnimator.faceLeft`). 그림이 원래 어느 쪽을 보고 그려졌는지(`SpriteClip.faces`)와 실제로 뒤집을지는 `SpriteView`만 압니다. 그림을 다시 그려 방향이 바뀌어도 표의 값 하나만 고치면 됩니다.
@@ -114,13 +117,13 @@ BaseLook (추상)
 
 ## SOLID
 
-| 원칙            | 적용                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 단일 책임       | `Game`은 박자, `World`는 등록과 진행, `CollisionMap`은 충돌, `OcclusionSystem`은 가림, `GameFactory`는 조립만 맡습니다. 불러오기(`SpriteFactory`, `ModelLibrary`)와 보여 주기(`SpriteView`, `Building`)도 나눴습니다. 전투는 규칙(`Battle`), 연출의 박자(`BattleScene`), 싸움터 꾸미기(`Arena`), 화면 표시(`BattleView`)를 서로 다른 클래스가 맡습니다.                                                                                      |
-| 개방-폐쇄       | 새 물체는 `Entity`를 상속해 `world.add()`하면 끝입니다. `World`가 능력(`isObstacle`, `isRaised`, `isOccluder`)을 보고 알맞은 곳에 등록하므로 기존 클래스를 고치지 않습니다. 새 행동은 상태 클래스, 새 조종은 `MoveSource`, 새 화면 느낌은 `SceneLook` 구현을 더합니다. 새 기술은 `Command`, 새 장면은 `StoryScene`, 새로 말을 걸 사람이나 조우는 `Hotspot`, 새 장(章)은 `Story` 구현을 더하고, `Battle`과 `StoryDirector`는 고치지 않습니다. |
-| 리스코프 치환   | `Entity`가 필요한 곳에는 어떤 하위 클래스든, `SpriteAnimator`가 필요한 곳에는 실제 스프라이트든 테스트용 가짜든 그대로 들어갑니다. 테스트가 이것을 확인합니다.                                                                                                                                                                                                                                                                               |
-| 인터페이스 분리 | 입력은 `AxisInput`, `ActionInput`, `InteractInput`, `PointerInput`, `ZoomInput`으로, 이야기 화면은 `DialogueScreen`, `BattleScreen`, `ResultScreen`, `PromptScreen`, `QuestScreen`으로, 화면 느낌은 `SpriteLook`, `BuildingLook`, `GroundLook`, `FrameLook`으로 나눠 쓰는 쪽이 필요한 것만 받습니다.                                                                                                                                         |
-| 의존성 역전     | `Character`는 `CollisionSpace`, `CharacterController`, `SpriteAnimator` 인터페이스에만 기대고, 실제 구현은 `GameFactory`가 생성자로 넣어 줍니다. 그래서 캐릭터 로직을 브라우저 없이 테스트할 수 있습니다. 이야기도 같습니다. `Chapter1Story`는 화면 약속과 `StoryKit`을 넘겨받고, 어떤 화면 구현을 쓸지는 `main.ts`만 정합니다.                                                                                                              |
+| 원칙            | 적용                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 단일 책임       | 저장은 글자 바꾸기(`SaveCodec`), 두는 곳(`SaveStore`), 둘을 잇기(`SaveSlot`)로 나눴고, 언제 저장할지는 이야기 쪽이 정합니다. `Game`은 박자, `World`는 등록과 진행, `CollisionMap`은 충돌, `OcclusionSystem`은 가림, `GameFactory`는 조립만 맡습니다. 불러오기(`SpriteFactory`, `ModelLibrary`)와 보여 주기(`SpriteView`, `Building`)도 나눴습니다. 전투는 규칙(`Battle`), 연출의 박자(`BattleScene`), 싸움터 꾸미기(`Arena`), 화면 표시(`BattleView`)를 서로 다른 클래스가 맡습니다. |
+| 개방-폐쇄       | 새 물체는 `Entity`를 상속해 `world.add()`하면 끝입니다. `World`가 능력(`isObstacle`, `isRaised`, `isOccluder`)을 보고 알맞은 곳에 등록하므로 기존 클래스를 고치지 않습니다. 새 행동은 상태 클래스, 새 조종은 `MoveSource`, 새 화면 느낌은 `SceneLook` 구현을 더합니다. 새 기술은 `Command`, 새 장면은 `StoryScene`, 새로 말을 걸 사람이나 조우는 `Hotspot`, 새 장(章)은 `Story` 구현을 더하고, `Battle`과 `StoryDirector`는 고치지 않습니다.                                         |
+| 리스코프 치환   | `Entity`가 필요한 곳에는 어떤 하위 클래스든, `SpriteAnimator`가 필요한 곳에는 실제 스프라이트든 테스트용 가짜든 그대로 들어갑니다. 테스트가 이것을 확인합니다.                                                                                                                                                                                                                                                                                                                       |
+| 인터페이스 분리 | 입력은 `AxisInput`, `ActionInput`, `InteractInput`, `PointerInput`, `ZoomInput`으로, 이야기 화면은 `DialogueScreen`, `BattleScreen`, `ResultScreen`, `PromptScreen`, `QuestScreen`으로, 화면 느낌은 `SpriteLook`, `BuildingLook`, `GroundLook`, `FrameLook`으로 나눠 쓰는 쪽이 필요한 것만 받습니다.                                                                                                                                                                                 |
+| 의존성 역전     | `Character`는 `CollisionSpace`, `CharacterController`, `SpriteAnimator` 인터페이스에만 기대고, 실제 구현은 `GameFactory`가 생성자로 넣어 줍니다. 그래서 캐릭터 로직을 브라우저 없이 테스트할 수 있습니다. 이야기도 같습니다. `Chapter1Story`는 화면 약속과 `StoryKit`을 넘겨받고, 어떤 화면 구현을 쓸지는 `main.ts`만 정합니다. `SaveSlot`은 `SaveStore` 약속에만 기대므로 브라우저 저장소 대신 메모리 저장소를 끼워 검사합니다.                                                     |
 
 ## 한 프레임의 흐름
 
@@ -134,6 +137,13 @@ BaseLook (추상)
    - `Building`과 `Prop`: 가리는 중이면 옅어지고, 아니면 조금씩 돌아옵니다.
 4. `OcclusionSystem`이 주인공, 동료, 적 가운데 누구라도 가리는 건물과 소품을 찾아 알려 줍니다.
 5. 카메라가 초점(`CameraFocus`: 보통은 주인공, 전투 중에는 대형의 가운데)을 따라가고, 화면 느낌(look)이 장면을 그립니다.
+
+## 클릭 이동
+
+- 바닥을 누르면 `PointerMove`가 `logic/pathfind.ts`의 `findPath`로 길을 찾고, 그 점들을 차례로 따라 걷습니다. 곧장 갈 수 있으면 곧장 갑니다.
+- 길 찾기는 바닥을 0.4 칸으로 나눈 A*입니다. 칸이 비었는지는 `CollisionMap.isClear`(건물 벽, 소품, 계단, 구역 경계)에 주인공 발밑 반지름(`Staging.heroRadius`)을 넣어 묻고, 필요한 칸만 잽니다. 대각선은 양옆이 비었을 때만 지나 모서리를 깎지 않습니다.
+- 찾은 칸은 곧장 갈 수 있는 구간끼리 이어 붙여(`isPathClear`) 꺾이는 곳만 남깁니다.
+- 누른 곳이 계단 위처럼 설 수 없는 자리여도 가까운 빈 칸까지 가서 마지막은 곧장 걸어 들어갑니다(대장간 문 계단). 건물 한가운데처럼 멀면 그 앞 빈자리에서 멈춥니다.
 
 ## 그 자리에서 벌어지는 전투
 
@@ -160,6 +170,16 @@ BaseLook (추상)
   3. 번쩍임과 넉백: 맞은 그림 위에 하얀 실루엣을 잠깐 겹치고(`SpriteView.flash`), 보이는 자리만 뒤로 밀었다가 종이처럼 흔들리며 돌아옵니다(`logic/recoil.ts`). 실제 자리는 그대로라 충돌·대형 계산과 다투지 않습니다.
   4. 화면 흔들림(`QuarterCamera.shake`): 배리어 파괴나 쓰러뜨린 한 방처럼 센 타격에만 씁니다. 자주 흔들면 어지럽고 오히려 덜 세 보이기 때문입니다.
 - 효과 그림은 파일 없이 캔버스에 직접 오려 그립니다. 별과 조각에는 짙은 테두리를 둘러 종이 오리기 화풍에 맞춥니다.
+- 공격 방식(`StrikeStyle`)은 사람마다 하나를 기본으로 갖고, 기술마다 따로 정할 수도 있습니다(`Performer.skills`). `BattleScene`은 내린 명령의 이름을 함께 넘기고 `BattleActor.styleFor`가 고릅니다. 전투 규칙은 건드리지 않고 보이는 것만 바뀝니다.
+  - 리시엔의 혈월 찌르기(`BloodMoonThrust`): 달려가 찌르는 순간 대상 뒤로 붉은 초승달과 베인 자국이 뜨고, 제자리로 돌아온 뒤 대상에게서 붉은 기운이 리시엔에게 날아옵니다. 흡혈한 양은 리시엔 머리 위에 "흡혈 +N"으로 뜹니다.
+  - 재의 종지기의 내려치기(`BellSlam`): 맞는 사람의 발밑에서 주황·잿빛 충격 고리가 퍼지고 불티가 튑니다.
+- 맞는 그림(`rightHurt`)은 리시엔만 있습니다. 맞으면 `Character.wince`가 맞는 자세(`HurtState`)로 바꾸고 그림이 끝나면 다시 섭니다. 그림이 없는 인물과 방향에서는 자세를 바꾸지 않고 번쩍임과 넉백만 씁니다.
+
+### 핵심부 보스전
+
+- 첫 전투를 이긴 뒤(진행 단계 2) 동력로 옆 핵심부 입구(`CORE_GATE`)에 다가가 `E`를 누르면, 숨어 있던 재의 종지기와 혈정석 파수기가 나타나고 대화(`REACTOR_CORE`) 뒤에 싸움이 붙습니다.
+- 이기면 `AFTER_BOSS` 대화와 고른 길에 맞는 맺음말이 이어집니다. 지면 다시 도전합니다. 전투 하나는 `Chapter1Story`의 `fight`가 만들고, 이긴 뒤에는 여정을 저장합니다.
+- 보스의 키는 3.9로 일행(2.4)보다 훨씬 크고, 카메라는 대형에서 가장 큰 사람에 맞춰 화면에 담습니다.
 
 ### 전투 화면의 배치
 
@@ -174,6 +194,29 @@ BaseLook (추상)
 - 명령이 누구를 향하는지는 명령 자신이 압니다(`Command.aim`: 적 하나, 적 전체, 대상 없음). 적 하나를 향하는 명령이고 살아 있는 적이 여럿일 때만 대상 확인 단계가 생기고, 그때 적 둘레에 표적이 뜹니다. 새 명령을 더해도 화면 코드는 고치지 않습니다.
 - 전투 화면의 크기는 모두 화면 높이에 맞춘 em 단위라, 창 크기가 달라져도 캐릭터와 이름표의 비율이 같습니다.
 - 화면 아래를 비워 둘 필요가 없어져서 `FieldArena`는 대형을 화면 가운데에 크게 담습니다.
+
+## 결말, 여행 수첩, 이어하기
+
+- 보스를 쓰러뜨리면 `EndingScene`이 결말 화면(`EndingView`)을 엽니다. 첫 선택(주민, 군단, 귀족)마다 그림(`public/assets/endings/`)과 첫 문장이 다릅니다. 고를 수 있는 것은 마을로 돌아가기, 수첩 보기(닫으면 결말로 돌아옴), 새로운 여정(두 번 눌러야 저장을 지움)입니다. 보스를 쓰러뜨린 뒤에는 핵심부 입구에서 결말을 다시 볼 수 있습니다.
+- 여행 수첩(`J`)은 `StoryDirector`의 단축키(`Shortcut`)로 열립니다. 단축키는 장면이 도는 동안에도 읽어서 비우므로, 대화 중에 누른 `J`가 나중에 수첩을 여는 일은 없습니다.
+- 수첩의 쪽은 `JournalBook`이 엮습니다: 여정 기록(지금 할 일, 지나온 일, 일행의 레벨과 장비, 물자), 세계와 인물, 안내. 지나온 일은 `Chronicle`이 진행 단계와 첫 선택에서 그때그때 다시 쓰므로 저장 형식을 늘리지 않았습니다. 문구는 `data/journal.ts`에 있습니다.
+- 저장한 여정이 있으면 시작할 때 `TitleScene`이 이어하기 화면(`TitleView`)을 엽니다(`StoryDirector.open`). 이어서 하면 `JourneyArchive.restore`(실제로는 `SaveSlot`)로 여정을 덮고, 첫 전투 전이면 동력로 앞의 적을 다시 세웁니다. 처음부터 하면 저장을 지웁니다. 저장이 없으면 화면 없이 바로 시작합니다.
+
+## 건물 안(대장간)
+
+- 건물 안의 방(`Room`)은 마을에서 멀리 떨어진 곳(z −80 부근)에 같은 월드 안에 세웁니다. 인형의 집처럼 앞벽이 없어 카메라가 앞쪽 위에서 방 안을 내려다봅니다. 앞벽이 있으면 방 안의 캐릭터를 가립니다.
+- 방은 `WalkArea`를 알려 주고, 월드가 그것을 충돌 지도(`CollisionMap.addArea`)에 따로 떨어진 구역으로 등록합니다. 걸을 때는 지금 선 구역 밖으로 나가지 못하므로 방과 마을 사이를 걸어서 오가는 일은 없습니다.
+- 문을 지날 때는 `PassageScene`이 화면을 검게 덮고, 다 덮인 순간에 주인공을 옮기고(`placeAt`), 일행을 다시 세우고(`Escort.regroup`), 카메라를 바로 옮긴 뒤(`CameraCut.cutTo`) 다시 걷습니다. 방 안에서는 카메라가 방 한가운데에 머뭅니다(`CameraFocus.hold`).
+- `ForgeWing`이 방, 소품, 대장장이, 문 두 곳, 대장장이 자리를 무대에 올립니다. 대장장이에게 말을 걸면 인사(`TalkScene`) 뒤에 강화 화면(`ForgeScene`)이 열리고, 화면을 닫으면 여정을 저장합니다(`JourneyRecorder`, 실제로는 `SaveSlot`).
+- 강화 화면(`ForgeView`)은 `ForgeDesk` 약속만 압니다. 값 계산은 `Forge`, 물자와 일행은 `Campaign`이 맡고, 둘을 잇는 것은 `ForgeCounter`입니다. 강화가 되면 `Workshop.hammer()`로 대장장이(`Smithy`)가 모루를 내리칩니다.
+- 배치(방 크기, 소품 자리, 문 자리, 들어온 뒤 서는 자리)는 `data/forgeScene.ts`, 마을 쪽 건물 자리는 `data/town.ts`의 `FORGE_SITE`에 있습니다. 문 앞 계단 높이는 `?debug`로 발 높이를 재어 잡았습니다.
+
+## 마을 주민과 곁가지 전투
+
+- `VillageWing`이 주민 넷(`data/townsfolk.ts`의 `TOWNSFOLK`)을 집 앞에 세우고 말을 거는 자리를 만듭니다. 주민은 진행 단계(0~3)마다 다른 말을 하고, 처음 만나면(방앗간 아이는 곁가지 전투를 이긴 뒤) 한 번만 선물을 줍니다.
+- 한 번만 일어나는 일은 `Campaign.mark(id)`로 적고 `has(id)`로 묻습니다(`met:<주민>`, `gift:<주민>`, `won:riverside`). 저장에는 `marks` 목록으로 들어가고, 이 목록이 없는 옛 저장도 그대로 읽습니다.
+- 곁가지 전투(`ENCOUNTERS.riverside`)는 첫 선택 뒤부터 보스 전까지 물레방앗간 서쪽 빈터에서 열립니다. 다음 단계(`nextStage`)가 없어 이겨도 진행 단계는 그대로입니다. 전투는 `Chapter1Story`가 빌려준 `fight`로 열어, 본 줄거리 전투와 같은 대형·연출·저장을 씁니다.
+- 수첩은 만난 주민만 「세계와 인물」에 올리고(`JournalBook`), 여정 기록은 표시마다 정해 둔 줄을 덧붙입니다(`Chronicle`).
 
 ## 성능을 위해 지키는 것
 

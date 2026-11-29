@@ -9,11 +9,11 @@ export interface EncounterSpec {
     readonly potions: number;
     readonly xp: number;
   };
-  /** 이기면 넘어가는 진행 단계. */
-  readonly nextStage: number;
+  /** 이기면 넘어가는 진행 단계. 없으면(곁가지 전투) 단계는 그대로다. */
+  readonly nextStage?: number;
 }
 
-/** 제1장의 전투 두 판. 수치는 3D 프로토타입(src/core/rules.js)과 같다. */
+/** 제1장의 전투. 본 줄거리 두 판의 수치는 3D 프로토타입(src/core/rules.js)과 같다. */
 export const ENCOUNTERS = {
   /** 동력로 앞의 첫 전투. */
   sentinels: {
@@ -32,5 +32,13 @@ export const ENCOUNTERS = {
     ],
     reward: { gold: 220, shards: 6, potions: 2, xp: 150 },
     nextStage: 3,
+  },
+  /** 물레방앗간 서쪽 빈터의 곁가지 전투. 적 수치는 첫 전투의 균열의 잔향과 같고, 단계는 바뀌지 않는다. */
+  riverside: {
+    enemies: [
+      { id: 'e0', name: '균열의 잔향', hp: 70, bp: 22, atk: 20, def: 3, spd: 14, startAp: 6 },
+      { id: 'e1', name: '균열의 잔향', hp: 70, bp: 22, atk: 20, def: 3, spd: 14, startAp: 0 },
+    ],
+    reward: { gold: 60, shards: 2, potions: 1, xp: 40 },
   },
 } as const satisfies Record<string, EncounterSpec>;

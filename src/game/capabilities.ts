@@ -1,5 +1,5 @@
 import type { Object3D } from 'three';
-import type { Footprint } from './logic/movement';
+import type { Bounds, Footprint } from './logic/movement';
 import type { Vec2, Vec3 } from './logic/view';
 
 /**
@@ -91,6 +91,11 @@ export interface ClearanceMap {
   isClear(point: Readonly<Vec2>, radius: number): boolean;
 }
 
+/** 서 있을 수는 없어도(계단 위) 걸어 들어갈 수는 있는 자리인지 아는 것. 클릭 이동의 마지막 걸음에 쓴다. */
+export interface WalkwayMap extends ClearanceMap {
+  isWalkable(point: Readonly<Vec2>, radius: number): boolean;
+}
+
 /** 클릭 이동의 목적지를 알려 주는 것. */
 export interface DestinationProvider {
   readonly destination: Readonly<Vec2> | null;
@@ -123,6 +128,20 @@ export interface StillImage {
 /** 3D 물체를 올려놓을 수 있는 무대. three의 Scene이 여기에 맞는다. */
 export interface Stage {
   add(object: Object3D): unknown;
+}
+
+/** 마을과 떨어져 있는 걸을 수 있는 구역을 가진 것(건물 안). */
+export interface WalkArea {
+  readonly walkArea: Bounds;
+}
+
+export function isWalkArea(value: object): value is WalkArea {
+  return 'walkArea' in value;
+}
+
+/** 카메라를 한 자리로 바로 옮기는 것. 문을 지나 다른 구역으로 갈 때 화면이 미끄러지지 않게 한다. */
+export interface CameraCut {
+  cutTo(point: Readonly<Vec2>): void;
 }
 
 export function isObstacle(value: object): value is Obstacle {
@@ -161,4 +180,10 @@ export interface BattleEffects {
   burst(at: Readonly<Vec3>, kind: BurstKind, away: Readonly<Vec2>): void;
   /** from에서 to로 탄을 날린다. 닿으면 그 자리에서 룬이 터진다. */
   launch(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight;
+  /** 리시엔의 혈월 찌르기: at 뒤에 붉은 초승달이 떠오르고 붉은 베기 자국이 남는다. */
+  bloodMoon(at: Readonly<Vec3>): void;
+  /** from(맞은 자리)에서 to(리시엔)로 붉은 기운이 빨려 들어간다. 모두 닿으면 landed가 참이 된다. */
+  drain(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight;
+  /** 종지기의 철퇴가 땅을 내리친 자리(at, 발밑 높이)에서 잿빛 충격 고리가 퍼지고 불티가 튄다. */
+  toll(at: Readonly<Vec3>): void;
 }

@@ -100,7 +100,10 @@ export class PiercingDrain extends Command {
   perform(context: CommandContext): void {
     const { actor, target } = context;
     const dealt = this.hit(context, target, actor.mag + actor.attackPower * this.attackRatio, 'pierce');
-    actor.heal(Math.round(dealt.hp * this.drainRatio));
+    const drained = Math.round(dealt.hp * this.drainRatio);
+    actor.heal(drained);
+    // 빨아들인 만큼을 화면에 보여 준다. 수치는 위의 회복이 이미 바꿨다.
+    if (drained > 0) context.events.push({ type: 'heal', target: actor.id, text: `흡혈 +${drained}` });
   }
 }
 
