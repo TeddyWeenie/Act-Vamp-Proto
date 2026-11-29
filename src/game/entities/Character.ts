@@ -9,6 +9,7 @@ import {
   type CharacterState,
   type Pose,
 } from '../states/characterStates';
+import { Recoil } from '../logic/recoil';
 import { Entity } from './Entity';
 
 /** 캐릭터의 몸 크기와 빠르기. */
@@ -36,8 +37,11 @@ export abstract class Character<Clip extends string>
   readonly occlusionHeights: readonly number[];
 
   private state: CharacterState = CHARACTER_STATES.idle;
+  private pose: Pose = 'idle';
   private current: Vec2;
   private direction: Facing;
+  private fallen = false;
+  private readonly recoilMotion = new Recoil();
 
   protected constructor(
     private readonly sprite: SpriteAnimator<Clip>,
@@ -61,6 +65,15 @@ export abstract class Character<Clip extends string>
   /** 발이 놓인 높이. 평지에서는 0이고 계단 위에서는 그 단의 높이다. */
   get elevation(): number {
     return this.space.heightAt(this.current, this.body.radius);
+  }
+
+  /** 키. 머리 위에 숫자나 표시를 띄울 높이를 정할 때 쓴다. */
+  get height(): number {
+    return this.body.height;
+  }
+
+  get hidden(): boolean {
+    return !this.root.visible;
   }
 
   get halfWidth(): number {
@@ -87,11 +100,37 @@ export abstract class Character<Clip extends string>
   }
 
   show(pose: Pose, restart = false): void {
+    this.pose = pose;
     this.sprite.play(this.clipFor(pose, this.direction), restart);
   }
 
+  /** 걷지 않고 그 방향을 바라본다. 대화 상대나 전투의 맞은편을 볼 때 쓴다. */
+  turnTo(dir: Readonly<Vec2>): void {
+    this.direction = this.facingRule.next(dir, this.direction);
+    this.sprite.play(this.clipFor(this.pose, this.direction));
+  }
+
+  /**
+   * 쓰러졌는지 나타낸다. 쓰러진 그림이 아직 없어서 지금은 서 있는 그림을 옆으로 눕힌다.
+   * 쓰러진 동작 그림이 생기면 이 안만 바꾸면 되고, 부르는 쪽은 그대로다.
+   */
+  setFallen(fallen: boolean): void {
+    this.fallen = fallen;
+    this.lean();
+  }
+
+  /** 맞아서 dir 쪽으로 distance만큼 밀렸다가 돌아온다. 실제 자리는 그대로이고 보이는 자리만 움직인다. */
+  recoil(dir: Readonly<Vec2>, distance: number): void {
+    this.recoilMotion.push(dir, distance);
+  }
+
+  /** 맞은 순간 몸이 하얗게 번쩍인다. */
+  flash(seconds: number): void {
+    this.sprite.flash(seconds);
+  }
+
   walk(intent: MoveIntent, dt: number): boolean {
-    const distance = Math.min(this.body.speed * dt, intent.maxDistance);
+    const distance = Math.min(this.body.speed * (intent.pace ?? 1) * dt, intent.maxDistance);
     if (distance <= 0) return true;
     const next = this.space.move(this.current, intent.dir, distance, this.body.radius);
     const moved = Math.hypot(next.x - this.current.x, next.z - this.current.z);
@@ -106,9 +145,17 @@ export abstract class Character<Clip extends string>
       this.state = next;
       next.enter(this);
     }
+    this.recoilMotion.update(dt);
+    const shove = this.recoilMotion.offset;
     this.sprite.faceLeft(this.direction.left);
-    this.sprite.setPosition(this.current.x, this.current.z, this.elevation);
+    this.sprite.setPosition(this.current.x + shove.x, this.current.z + shove.z, this.elevation);
+    this.lean();
     this.sprite.update(dt);
+  }
+
+  /** 쓰러졌으면 옆으로 눕히고, 맞아서 흔들리는 중이면 그만큼 기울인다. */
+  private lean(): void {
+    this.root.rotation.z = (this.fallen ? Math.PI / 2 : 0) + this.recoilMotion.tilt;
   }
 
   /** 자세와 방향에 맞는 그림 이름. 가진 그림이 캐릭터마다 달라서 하위 클래스가 정한다. */

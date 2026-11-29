@@ -26,6 +26,19 @@ export interface OcclusionTarget {
   readonly elevation: number;
   /** 화면에서 보이는 몸의 절반 폭. 몸 한쪽만 가려져도 알아채는 데 쓴다. */
   readonly halfWidth: number;
+  /** 장면에서 감춰져 있는지. 감춰진 대상은 가려져도 상관없으므로 살피지 않는다. */
+  readonly hidden?: boolean;
+}
+
+/** 가려지지 않게 지켜볼 대상을 받아 주는 것. */
+export interface OcclusionWatch {
+  include(target: OcclusionTarget): void;
+}
+
+/** 어느 자리에 선 사람이 건물이나 소품에 가리지 않고 화면에 다 보이는지 알려 주는 것. */
+export interface SightMap {
+  /** point에 키가 height 이하인 누가 서도 몸통과 머리가 아무것에도 가리지 않는지. */
+  isInSight(point: Readonly<Vec2>, height: number): boolean;
 }
 
 /** 캐릭터를 가릴 수 있고, 가리면 스스로 옅어지는 것. */
@@ -62,6 +75,22 @@ export interface GroundPicker {
   pickGround(ndcX: number, ndcY: number): Vec2 | null;
 }
 
+/** 화면 안의 한 점. 왼쪽 위가 (0, 0), 오른쪽 아래가 (1, 1)이다. */
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** 장면 속 위치가 화면의 어디에 보이는지 알려 주는 것. 머리 위 숫자나 표시를 띄울 때 쓴다. */
+export interface ScreenProjector {
+  toScreen(point: Readonly<Vec3>): ScreenPoint;
+}
+
+/** 빈자리인지 알려 주는 것. */
+export interface ClearanceMap {
+  isClear(point: Readonly<Vec2>, radius: number): boolean;
+}
+
 /** 클릭 이동의 목적지를 알려 주는 것. */
 export interface DestinationProvider {
   readonly destination: Readonly<Vec2> | null;
@@ -78,6 +107,8 @@ export interface SpriteAnimator<Clip extends string> extends Updatable {
   faceLeft(left: boolean): void;
   /** height는 발이 놓이는 높이다. 계단 위에 서면 0보다 크다. */
   setPosition(x: number, z: number, height: number): void;
+  /** 맞았을 때 seconds 동안 하얗게 번쩍였다가 돌아온다. */
+  flash(seconds: number): void;
 }
 
 /** 장면에 세운 움직이지 않는 그림. 소품은 이것이 어떻게 그려지는지 알 필요가 없다. */
@@ -104,4 +135,30 @@ export function isRaised(value: object): value is Raised {
 
 export function isOccluder(value: object): value is Occluder {
   return 'occludes' in value && 'setOccluding' in value;
+}
+
+/** 세상의 시간을 아주 잠깐 멈추는 것(히트 스톱). 맞는 순간을 또렷하게 보여 준다. */
+export interface TimeFreeze {
+  freeze(seconds: number): void;
+}
+
+/** 화면을 흔드는 것. strength는 0~1이고, 여러 번 흔들면 쌓였다가 잦아든다. */
+export interface ScreenShaker {
+  shake(strength: number): void;
+}
+
+/** 맞은 자리에서 튀는 것의 종류: 몸에 맞음, 배리어에 맞음, 배리어가 깨짐, 막아 냄, 룬 탄이 터짐. */
+export type BurstKind = 'flesh' | 'barrier' | 'shatter' | 'guard' | 'rune';
+
+/** 날아가는 탄 하나. 닿으면 landed가 참이 된다. */
+export interface Flight {
+  readonly landed: boolean;
+}
+
+/** 전투의 시각 효과를 만드는 것. 전투 연출은 효과가 어떻게 그려지는지 모른다. */
+export interface BattleEffects {
+  /** at에서 종이 조각과 타격 표시가 튄다. away는 조각이 주로 날아갈 쪽(맞은 방향)이다. */
+  burst(at: Readonly<Vec3>, kind: BurstKind, away: Readonly<Vec2>): void;
+  /** from에서 to로 탄을 날린다. 닿으면 그 자리에서 룬이 터진다. */
+  launch(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight;
 }

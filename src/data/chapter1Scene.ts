@@ -1,0 +1,124 @@
+import type { Reach } from '../game/battle/StrikeStyle';
+import type { CharacterBody } from '../game/entities/Character';
+import type { PropSite } from '../game/entities/Prop';
+import type { Vec2 } from '../game/logic/view';
+import type { Pose } from '../game/states/characterStates';
+import {
+  EDDA_CARDINAL,
+  RIFT_ECHO,
+  SENTINEL,
+  WOLF_CARDINAL,
+  type CardinalClip,
+  type SpriteSheet,
+} from './sprites';
+
+/**
+ * 제1장 첫 전투까지의 무대 배치: 누가 어디에 서 있고, 어디에 다가가면 무슨 일이 일어나는지.
+ * 누가 어떤 그림을 쓰는지도 여기서 정한다(그림 파일과 동작 표는 data/sprites.ts).
+ * 좌표는 탑뷰 광장(data/town.ts의 TOWN_TOP) 기준이다.
+ */
+
+/** 서 있기만 하는 사람이나 물건. */
+export interface FixtureSpec {
+  /** 세워 놓을 그림 한 장. 아랫변이 땅에 닿는다. */
+  readonly image: string;
+  /** 그림의 월드 높이. */
+  readonly height: number;
+  readonly site: PropSite;
+}
+
+/** 걸어 다니는 인물. */
+export interface ActorSpec<Clip extends string> {
+  /** 전투 수치와 짝짓는 이름. 아군은 HERO_SPECS의 id, 적은 전투의 적 id와 같다. */
+  readonly id: string;
+  readonly sheet: SpriteSheet<Clip>;
+  readonly body: CharacterBody;
+  readonly start: Vec2;
+  /** 전투에서 공격하는 방식. close는 달려가서 때리고, far는 제자리에서 쏜다. */
+  readonly reach: Reach;
+}
+
+/** 리시엔은 레이피어로 찌르는 근접형이다. */
+export const HERO_REACH: Reach = 'close';
+
+/** 동료는 주인공처럼 네 방향 그림을 쓴다. */
+export interface CompanionSpec extends ActorSpec<CardinalClip> {
+  /** 주인공을 따라 걸을 때 뒤처지는 거리. */
+  readonly lag: number;
+}
+
+/** 광장 서쪽에 서 있는 기록관. */
+export const ORIN: FixtureSpec & { readonly talkRadius: number; readonly prompt: string } = {
+  image: '/assets/props/orin.webp',
+  height: 2.3,
+  site: {
+    x: -3.6,
+    z: -2.6,
+    block: { width: 0.9, depth: 0.5 },
+    shadow: { width: 0.9, depth: 0.5, height: 1.5, round: true },
+  },
+  talkRadius: 2.4,
+  prompt: '기록관 오린과 이야기하기',
+};
+
+/** 광장 동쪽의 동력로. 성문과 함께 2단계에서 제자리를 잡는다. */
+export const REACTOR: FixtureSpec = {
+  image: '/assets/props/reactor.webp',
+  height: 4.4,
+  site: {
+    x: 12.8,
+    z: -4.8,
+    block: { width: 3.2, depth: 1.4 },
+    shadow: { width: 3.2, depth: 1.4, height: 3.2 },
+  },
+};
+
+/** 주인공과 함께 다니는 동료. 처음에는 오린 곁에 서 있다가, 첫 선택 뒤부터 따라 걷는다. */
+export const COMPANIONS: readonly CompanionSpec[] = [
+  {
+    id: 'wolf',
+    sheet: WOLF_CARDINAL,
+    body: { speed: 4.1, radius: 0.45, height: WOLF_CARDINAL.height },
+    start: { x: -5.5, z: -1.3 },
+    reach: 'close',
+    lag: 1.7,
+  },
+  {
+    id: 'human',
+    sheet: EDDA_CARDINAL,
+    body: { speed: 4.1, radius: 0.42, height: EDDA_CARDINAL.height },
+    start: { x: -1.9, z: -3.0 },
+    reach: 'far',
+    lag: 3.1,
+  },
+];
+
+/** 동력로 앞을 지키는 적. 첫 선택 뒤에 나타나고, 가까이 가면 싸움이 붙는다. */
+/** 적은 왼쪽을 보는 그림 하나로 서고 걷고 친다. */
+export const SENTINELS: readonly ActorSpec<Pose>[] = [
+  {
+    id: 'e0',
+    sheet: SENTINEL,
+    body: { speed: 4.4, radius: 0.55, height: SENTINEL.height },
+    start: { x: 9.2, z: -1.2 },
+    reach: 'close',
+  },
+  {
+    id: 'e1',
+    sheet: RIFT_ECHO,
+    body: { speed: 4.8, radius: 0.45, height: RIFT_ECHO.height },
+    start: { x: 9.9, z: -3.1 },
+    reach: 'close',
+  },
+];
+
+/** 적 무리에 이만큼 다가가면 싸움이 붙는다. */
+export const AMBUSH_RADIUS = 4.2;
+
+/** 진행 단계마다 덧붙이는 길 안내. 마을 배치가 임시라서 대사에 나오는 방향과 다를 수 있어 따로 알려 준다. */
+export const QUEST_HINTS: readonly string[] = [
+  '오린은 광장 서쪽에 서 있습니다.',
+  '동력로는 광장 동쪽 끝에 있습니다.',
+  '지금 만든 분량은 여기까지입니다. 다음은 대장간과 핵심부 전투입니다.',
+  '',
+];

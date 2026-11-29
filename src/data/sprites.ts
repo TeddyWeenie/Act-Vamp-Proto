@@ -1,4 +1,5 @@
 import type { Clip } from '../game/logic/animation';
+import type { Pose } from '../game/states/characterStates';
 
 /** 아틀라스 한 칸의 크기(px). tools/slice.py가 이 규격으로 잘라 낸다. */
 export const CELL = 512;
@@ -127,3 +128,94 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
     },
   },
 };
+
+/** 동료의 방향별 보정값. 띠마다 그려진 크기가 조금씩 달라 머리 크기와 키가 튀지 않게 맞춘다. */
+type CardinalScales = Partial<Record<CardinalClip, number>>;
+
+/**
+ * 동료처럼 걷기는 네 방향, 공격은 오른쪽 하나만 그린 인물의 표.
+ * 전투 대형에서 아군은 늘 오른쪽(적 쪽)을 보고 싸우므로 공격 그림은 오른쪽 것을 모든 방향에 쓴다.
+ * 옆모습은 왼쪽과 오른쪽을 따로 그렸으므로 걷거나 서 있을 때 무기 든 손이 바뀌지 않는다.
+ */
+function companionSheet(
+  folder: string,
+  height: number,
+  scales: CardinalScales,
+  attackAspect: number,
+): SpriteSheet<CardinalClip> {
+  const file = (name: string) => `/assets/sprites/${folder}/${name}.webp`;
+  const scale = (clip: CardinalClip) => scales[clip] ?? 1;
+  const attack = (): SpriteClip => ({
+    url: file('right-attack'),
+    faces: 'right',
+    ...thrust,
+    scale: scale('rightAttack'),
+    cellAspect: attackAspect,
+  });
+  return {
+    height,
+    clips: {
+      frontIdle: { url: file('front-idle'), faces: 'center', ...breath, scale: scale('frontIdle') },
+      frontWalk: { url: file('front-walk'), faces: 'center', ...walkLoop, scale: scale('frontWalk') },
+      frontAttack: attack(),
+      backIdle: { url: file('back-idle'), faces: 'center', ...breath, scale: scale('backIdle') },
+      backWalk: { url: file('back-walk'), faces: 'center', ...walkLoop, scale: scale('backWalk') },
+      backAttack: attack(),
+      leftIdle: { url: file('left-idle'), faces: 'left', ...breath, scale: scale('leftIdle') },
+      leftWalk: { url: file('left-walk'), faces: 'left', ...walkLoop, scale: scale('leftWalk') },
+      leftAttack: attack(),
+      rightIdle: { url: file('right-idle'), faces: 'right', ...breath, scale: scale('rightIdle') },
+      rightWalk: { url: file('right-walk'), faces: 'right', ...walkLoop, scale: scale('rightWalk') },
+      rightAttack: attack(),
+    },
+  };
+}
+
+/** 볼프(종이 오리기). 대검은 걸을 때 등에 메고, 공격할 때만 뽑는다. 리시엔보다 조금 크다. */
+export const WOLF_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
+  'wolf',
+  2.6,
+  { rightAttack: 1.09 },
+  768 / CELL,
+);
+
+/** 에다(종이 오리기). 지팡이는 어느 방향에서나 오른손에 든다. 리시엔보다 조금 작다. */
+export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet('eda', 2.2, {}, 768 / CELL);
+
+/**
+ * 적은 왼쪽(아군 쪽)을 보는 그림 하나씩만 그린다. 오른쪽으로 걸을 때는 뒤집는다.
+ * 기계와 유령이라 무기를 든 손이 없어서 뒤집어도 어색하지 않다.
+ */
+function foeSheet(
+  folder: string,
+  height: number,
+  scales: Partial<Record<Pose, number>>,
+  attackAspect: number,
+): SpriteSheet<Pose> {
+  const file = (name: string) => `/assets/sprites/${folder}/${name}.webp`;
+  return {
+    height,
+    clips: {
+      idle: { url: file('idle'), faces: 'left', ...breath, scale: scales.idle ?? 1 },
+      walk: { url: file('walk'), faces: 'left', ...walkLoop, scale: scales.walk ?? 1 },
+      attack: {
+        url: file('attack'),
+        faces: 'left',
+        ...thrust,
+        scale: scales.attack ?? 1,
+        cellAspect: attackAspect,
+      },
+    },
+  };
+}
+
+/** 폭주한 파수기. 몸이 넓적한 보일러 같은 기계라 키에 비해 폭이 크다. */
+export const SENTINEL: SpriteSheet<Pose> = foeSheet(
+  'sentinel',
+  2.9,
+  { walk: 0.955, attack: 1.057 },
+  640 / CELL,
+);
+
+/** 균열의 잔향. 다리 없이 떠다니는 유령이다. */
+export const RIFT_ECHO: SpriteSheet<Pose> = foeSheet('echo', 2.3, { walk: 0.97 }, 680 / CELL);
