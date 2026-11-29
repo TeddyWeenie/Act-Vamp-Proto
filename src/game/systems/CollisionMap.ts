@@ -67,6 +67,15 @@ export class CollisionMap implements WalkableSpace {
     return this.footprints.every((box) => !overlapsFootprint(point, radius, box));
   }
 
+  /** 걸어 들어갈 수 있는 자리인지: isClear와 같지만 계단 위도 된다(벽과 소품만 막는다). */
+  isWalkable(point: Readonly<Vec2>, radius: number): boolean {
+    const inside = this.areas.some(
+      ({ minX, maxX, minZ, maxZ }) =>
+        point.x >= minX && point.x <= maxX && point.z >= minZ && point.z <= maxZ,
+    );
+    return inside && this.footprints.every((box) => !overlapsFootprint(point, radius, box));
+  }
+
   /** 가장 가까운 구역 안쪽으로 당긴 위치. */
   clamp(point: Readonly<Vec2>): Vec2 {
     return clampTo(point, this.areaOf(point));

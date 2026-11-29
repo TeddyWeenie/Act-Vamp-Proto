@@ -22,7 +22,7 @@ class FakeSource implements MoveSource {
   }
 }
 
-function pointerSetup() {
+function pointerSetup(map = new CollisionMap(BOUNDS)) {
   let click: PointerClick | null = null;
   const input = {
     takePointer: () => {
@@ -33,7 +33,7 @@ function pointerSetup() {
   };
   // 화면 좌표를 그대로 10배 한 지면 위치로 바꾸는 가짜 카메라.
   const picker = { pickGround: (x: number, y: number) => ({ x: x * 10, z: y * 10 }) };
-  const move = new PointerMove(input, picker, new CollisionMap(BOUNDS));
+  const move = new PointerMove(input, picker, map, 0.45);
   return { move, press: (ndcX: number, ndcY: number) => (click = { ndcX, ndcY }) };
 }
 
@@ -50,6 +50,27 @@ describe('키보드 이동', () => {
 });
 
 describe('클릭 이동', () => {
+  it('건물이 가로막으면 돌아가는 길로 걷고, 마지막 점이 클릭한 곳이다', () => {
+    // 출발점과 목적지 사이에 가로로 긴 담이 있다.
+    const map = new CollisionMap(BOUNDS);
+    map.add({ footprint: { minX: -4, maxX: 4, minZ: 1.5, maxZ: 2.5 } });
+    const { move, press } = pointerSetup(map);
+    press(0, 0.5);
+    const first = move.moveIntent(ORIGIN)!;
+    expect(move.destination).toEqual({ x: 0, z: 5 });
+    // 곧장 위로 가지 않고 담 끝 쪽으로 비켜 간다.
+    expect(Math.abs(first.dir.x)).toBeGreaterThan(0.5);
+    // 그 길을 따라 걸으면 담에 막히지 않고 목적지에 닿는다.
+    let at = { ...ORIGIN };
+    for (let i = 0; i < 400 && move.destination; i++) {
+      const intent = move.moveIntent(at);
+      if (!intent) break;
+      at = map.move(at, intent.dir, Math.min(0.1, intent.maxDistance), 0.45);
+    }
+    expect(at.x).toBeCloseTo(0, 1);
+    expect(at.z).toBeCloseTo(5, 1);
+  });
+
   it('클릭한 곳을 향하고 남은 거리만큼만 가게 한다', () => {
     const { move, press } = pointerSetup();
     press(0.3, 0.4);

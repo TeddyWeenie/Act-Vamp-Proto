@@ -20,6 +20,7 @@ export class TopStaging implements Staging {
   /** 캐릭터가 화면 높이의 1/8쯤으로 보이는 거리. 건물과 한 그림으로 읽히게 한다. */
   readonly viewHeight = 13.5;
   readonly heroHeight = LUCIEN_CARDINAL.height;
+  readonly heroRadius = LUCIEN_TOP_BODY.radius;
 
   /**
    * elevationDegrees: 카메라가 지면에서 올라간 각도. 클수록 지붕이 많이 보이고 벽이 적게 보인다.

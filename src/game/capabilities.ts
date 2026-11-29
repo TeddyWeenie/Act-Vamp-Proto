@@ -91,6 +91,11 @@ export interface ClearanceMap {
   isClear(point: Readonly<Vec2>, radius: number): boolean;
 }
 
+/** 서 있을 수는 없어도(계단 위) 걸어 들어갈 수는 있는 자리인지 아는 것. 클릭 이동의 마지막 걸음에 쓴다. */
+export interface WalkwayMap extends ClearanceMap {
+  isWalkable(point: Readonly<Vec2>, radius: number): boolean;
+}
+
 /** 클릭 이동의 목적지를 알려 주는 것. */
 export interface DestinationProvider {
   readonly destination: Readonly<Vec2> | null;

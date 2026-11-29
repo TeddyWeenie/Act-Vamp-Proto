@@ -31,6 +31,8 @@ export interface Staging {
   readonly viewHeight: number;
   /** 주인공의 월드 키. 화면 느낌이 선 굵기와 그림자 크기를 맞출 때 쓴다. */
   readonly heroHeight: number;
+  /** 주인공 발밑의 반지름. 클릭 이동이 이만큼 벽에서 떨어진 길을 찾는다. */
+  readonly heroRadius: number;
   createHero(
     sprites: SpriteSource,
     space: WalkableSpace,
