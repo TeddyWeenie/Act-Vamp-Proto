@@ -8,10 +8,11 @@
 ```
 src/
   main.ts                  시작점. 화면(DOM)과 이야기를 만들어 GameFactory에 넘기고 게임을 실행한다
+  balance/                 전투 수치 표(BalanceSheet), 저장(BalanceStore), 시뮬레이터 엔진(sim/)과 화면(ui/, /balance 주소)
   battle/                  전투 규칙: Combatant(아군 PartyMember, 적 Enemy), Command(기술), Battle(한 판의 진행), Supplies
   story/                   이야기의 수치와 진행: Campaign(일행, 물자, 단계), Conversation(대화 한 묶음)
   core/rules.js            3D 프로토타입의 전투 규칙 원본. 새 클래스와 결과가 같은지 견주는 기준으로 남겨 둔다
-  data/                    바꿔 끼우는 내용: 대사, 스프라이트 표, 마을 배치, 캐릭터 수치, 전투 구성, 장면 배치
+  data/                    바꿔 끼우는 내용: 대사, 스프라이트 표, 마을 배치, 전투 수치(balance.json), 캐릭터·전투 짜임, 장면 배치
   game/
     Game.ts                매 프레임의 박자(진행, 카메라, 그리기)
     GameFactory.ts         객체를 만들어 서로 이어 주는 곳
@@ -210,3 +211,20 @@ BaseLook (추상)
 `src/render/cartoon/`은 모델 뷰어에서 수치를 맞춘 카툰 렌더링 모듈을 그대로 가져온 것입니다(설명은 그 폴더의 README).
 게임 코드는 이 모듈을 직접 부르지 않고 `CartoonSceneLook`을 거칩니다. 수치를 바꿀 때는 `cartoon/settings.ts`만 고치고,
 모듈을 새 판으로 바꿀 때는 폴더를 통째로 교체합니다. 이 폴더는 원본과 비교하기 쉽도록 prettier 대상에서 뺐습니다.
+
+## 전투 수치와 밸런스 시뮬레이터
+
+전투에 쓰이는 숫자는 모두 `src/data/balance.json` 한 파일에 있습니다(능력치, 기술 계수, 시간 막대 속도, 피해 규칙,
+성장, 첫 선택의 보탬, 적, 보상, 시작 물자). 이름·대사·기술의 종류는 코드(`data/party.ts`, `data/encounters.ts`)에 두고,
+`heroSpecs(sheet)`와 `encounterSpecs(sheet)`가 표의 숫자를 넣어 아군과 전투를 만듭니다. 기술 설명의 숫자도 표에서 만듭니다.
+
+- 규칙 숫자는 상수 대신 생성자로 받습니다: `Battle`은 `BattleRules`, `Combatant`는 `DamageRules`, `PartyMember`는
+  `GrowthRules`, `Campaign`은 넷을 묶은 `RuleSheet`를 받아 나눠 줍니다. 기본값은 `DEFAULT_BALANCE`라 기존 검사는 그대로 돕니다.
+- 게임은 켜질 때 `ACTIVE_BALANCE`(`BalanceStore`가 브라우저 저장 공간에서 읽은 표, 없으면 기본 표)를 씁니다.
+- 시뮬레이터(`/balance`, `balance.html`)는 표를 고치고, 게임과 같은 `Campaign`·`Battle`로 전투를 수백 판 돌립니다.
+  플레이어 대신 `PartyPolicy` 구현(상황 판단, 고유 기술 연타, 기본 공격만, 무작위, 방어만)이 명령을 고릅니다.
+  판마다 프레임 길이를 조금씩 흔들어 적이 노리는 대상이 게임처럼 바뀌고, 씨앗이 같으면 결과도 같습니다.
+- 「게임에 적용」은 표를 브라우저 저장 공간에 넣고, 게임은 다음에 켜질 때 그 표로 싸웁니다(화면 구석에 `BalanceBadge`가 알려 줌).
+  모두에게 반영하려면 「파일로 내보내기」로 받은 `balance.json`을 `src/data/balance.json` 자리에 넣습니다.
+- 새 플레이 방식은 `PartyPolicy`를 구현해 `PARTY_POLICIES`에 넣고, 새 기술의 계수는 `balance.json`과
+  `balance/ui/fields.ts`(칸 이름)에 더합니다. 표의 모든 숫자가 화면에 한 번씩 나오는지는 `tests/balance.test.ts`가 확인합니다.

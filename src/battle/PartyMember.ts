@@ -1,3 +1,4 @@
+import { DEFAULT_BALANCE, type DamageRules, type GrowthRules } from '../balance/BalanceSheet';
 import { Combatant } from './Combatant';
 import type { Command } from './commands';
 
@@ -35,20 +36,10 @@ export interface MemberState {
   readonly xp: number;
 }
 
-/** 무기 강화 한 번에 오르는 공격력. */
-const WEAPON_STEP = 4;
-/** 방어구 강화 한 번에 오르는 배리어 한도. */
-const ARMOR_STEP = 8;
-/** 중량형 무기의 공격력 덤과 민첩 손해. */
-const HEAVY_ATK = 7;
-const HEAVY_SPD = 3;
-/** 레벨이 오르는 데 필요한 경험치는 레벨 × 이 값. */
-const XP_PER_LEVEL = 80;
-const GROWTH = { hp: 16, bp: 5, mp: 5, atk: 3, mag: 3, def: 1, spd: 1 } as const;
-
 /**
  * 플레이어가 명령을 내리는 아군. 마력(MP), 능력치, 장비, 성장을 스스로 관리한다.
  * 무엇을 할 수 있는지는 넘겨받은 명령 목록이 정하므로, 새 캐릭터는 수치와 명령만 바꿔 만든다.
+ * 강화 폭과 레벨마다 오르는 양은 수치 표(GrowthRules)에서 받는다.
  */
 export class PartyMember extends Combatant {
   readonly role: string;
@@ -68,8 +59,12 @@ export class PartyMember extends Combatant {
   private armorLevelValue = 0;
   private heavy = false;
 
-  constructor(spec: HeroSpec) {
-    super(spec.id, spec.name, spec.hp, spec.def, spec.hp, spec.bp);
+  constructor(
+    spec: HeroSpec,
+    private readonly growth: GrowthRules = DEFAULT_BALANCE.rules.growth,
+    damage: DamageRules = DEFAULT_BALANCE.rules.damage,
+  ) {
+    super(spec.id, spec.name, spec.hp, spec.def, spec.hp, spec.bp, damage);
     this.role = spec.role;
     this.weapon = spec.weapon;
     this.armor = spec.armor;
@@ -91,7 +86,7 @@ export class PartyMember extends Combatant {
   }
 
   get maxBp(): number {
-    return this.baseMaxBp + this.armorLevelValue * ARMOR_STEP;
+    return this.baseMaxBp + this.armorLevelValue * this.growth.armorStep;
   }
 
   get mag(): number {
@@ -112,12 +107,13 @@ export class PartyMember extends Combatant {
 
   /** 무기 강화와 형태까지 더한 공격력. */
   get attackPower(): number {
-    return this.atkValue + this.weaponLevelValue * WEAPON_STEP + (this.heavy ? HEAVY_ATK : 0);
+    const { weaponStep, heavyAtk } = this.growth;
+    return this.atkValue + this.weaponLevelValue * weaponStep + (this.heavy ? heavyAtk : 0);
   }
 
   /** 무기 형태까지 반영한 민첩. 행동 게이지가 차는 빠르기다. */
   get speed(): number {
-    return this.spdValue - (this.heavy ? HEAVY_SPD : 0);
+    return this.spdValue - (this.heavy ? this.growth.heavySpd : 0);
   }
 
   spendMp(cost: number): void {
@@ -136,16 +132,17 @@ export class PartyMember extends Combatant {
 
   /** 경험치를 얻고, 모이면 레벨이 오른다. */
   gainXp(amount: number): void {
+    const { xpPerLevel, perLevel: grow } = this.growth;
     this.xpValue += amount;
-    while (this.xpValue >= this.levelValue * XP_PER_LEVEL) {
-      this.xpValue -= this.levelValue * XP_PER_LEVEL;
+    while (this.xpValue >= this.levelValue * xpPerLevel) {
+      this.xpValue -= this.levelValue * xpPerLevel;
       this.levelValue += 1;
-      this.baseMaxBp += GROWTH.bp;
-      this.maxMpValue += GROWTH.mp;
-      this.atkValue += GROWTH.atk;
-      this.magValue += GROWTH.mag;
-      this.spdValue += GROWTH.spd;
-      this.setVitals({ maxHp: this.maxHp + GROWTH.hp, def: this.def + GROWTH.def });
+      this.baseMaxBp += grow.bp;
+      this.maxMpValue += grow.mp;
+      this.atkValue += grow.atk;
+      this.magValue += grow.mag;
+      this.spdValue += grow.spd;
+      this.setVitals({ maxHp: this.maxHp + grow.hp, def: this.def + grow.def });
     }
   }
 

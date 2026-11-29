@@ -1,3 +1,4 @@
+import { BalanceStore, browserStorage } from './balance/BalanceStore';
 import type { DebugProbe } from './game/DebugProbe';
 import { GameFactory } from './game/GameFactory';
 import { QuarterStaging } from './game/staging/QuarterStaging';
@@ -7,6 +8,7 @@ import { TOWN_TOP_PROPS } from './data/town';
 import { DEFAULT_FORMATION } from './game/logic/formation';
 import { Chapter1Story } from './game/story/Chapter1Story';
 import type { Story } from './game/story/Story';
+import { BalanceBadge } from './ui/BalanceBadge';
 import { BattleView } from './ui/BattleView';
 import { DialogueView } from './ui/DialogueView';
 import { PromptView } from './ui/PromptView';
@@ -35,6 +37,11 @@ const look = air ? new AtmosphereLook(base, staging.bounds) : base;
 
 // 이야기는 기본 구도(탑뷰)의 마을 배치에 맞춰 놓았다. 예전 쿼터뷰는 비교용이라 빈 마을만 보여 준다.
 const story = params.get('view') === 'quarter' ? null : createStory(screens);
+
+// 전투 밸런스 시뮬레이터(/balance)에서 「게임에 적용」한 수치가 있으면 그 수치로 싸운다(data/party.ts가 켜질 때 읽음).
+// 그때는 구석에 작게 알려 주고, 다른 탭에서 새로 적용하면 새로 고침하라고 알려 준다.
+const balance = new BalanceStore(browserStorage());
+new BalanceBadge(screens, balance, balance.hasOverride);
 
 new GameFactory(canvas, look, staging, story)
   .create()
