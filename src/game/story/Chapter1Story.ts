@@ -26,7 +26,7 @@ import {
 import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
 import { CHRONICLE, ENDING_ART, GUIDE, PEOPLE } from '../../data/journal';
 import { TOWNSFOLK } from '../../data/townsfolk';
-import { HERO_SPECS, START_SUPPLIES } from '../../data/party';
+import { BATTLE_RULES, HERO_SPECS, START_SUPPLIES } from '../../data/party';
 import { Campaign } from '../../story/Campaign';
 import { Chronicle } from '../../story/Chronicle';
 import { FieldArena } from '../battle/Arena';
@@ -75,7 +75,7 @@ import type { Story, StoryKit, StoryScreens } from './Story';
  * 이 클래스는 그것들을 인물·자리·장면 객체로 엮기만 한다.
  */
 export class Chapter1Story implements Story, ExploreListener {
-  private readonly campaign = new Campaign(HERO_SPECS, START_SUPPLIES);
+  private readonly campaign = new Campaign(HERO_SPECS, START_SUPPLIES, BATTLE_RULES);
   private escort: Escort | null = null;
   private village: StagedVillage | null = null;
   private readonly book = new JournalBook(this.campaign, new Chronicle(CHRONICLE), () => this.quest(), {

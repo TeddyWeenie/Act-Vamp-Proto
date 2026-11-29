@@ -1,3 +1,4 @@
+import { DEFAULT_BALANCE, type BattleRules } from '../balance/BalanceSheet';
 import type { Combatant } from './Combatant';
 import type { Enemy } from './Enemy';
 import type { PartyMember } from './PartyMember';
@@ -11,19 +12,11 @@ export type ActResult =
   | { readonly ok: false; readonly reason: string }
   | { readonly ok: true; readonly command: Command; readonly events: readonly BattleEvent[] };
 
-/** 행동 게이지가 차는 빠르기: 초당 민첩 × 이 값. 100이 되면 행동한다. */
-const GAUGE_RATE = 1.5;
-const GAUGE_FULL = 100;
-/** 아군 배리어가 초당 저절로 차는 양. */
-const BARRIER_REGEN = 0.7;
-/** 아군이 전투를 시작할 때의 게이지: 첫 사람이 이만큼, 뒤로 갈수록 줄어든다. */
-const PARTY_START_AP = 55;
-const PARTY_START_STEP = 12;
-
 /**
  * 액티브 턴 전투 한 판의 진행. 시간이 흐르면 민첩에 따라 행동 게이지가 차고,
  * 아군의 게이지가 다 차면 명령을 고를 때까지 시간이 멈춘다. 적은 게이지가 차는 대로 바로 공격한다.
  * 누가 어떤 기술을 가졌는지는 모르고, 차례가 온 아군이 가진 명령을 실행할 뿐이다.
+ * 게이지가 차는 빠르기와 시작 게이지는 수치 표(BattleRules)에서 받는다.
  */
 export class Battle {
   private clockValue = 0;
@@ -35,8 +28,9 @@ export class Battle {
     readonly party: readonly PartyMember[],
     readonly enemies: readonly Enemy[],
     private readonly supplies: Supplies,
+    private readonly rules: BattleRules = DEFAULT_BALANCE.rules.battle,
   ) {
-    party.forEach((member, i) => member.enterBattle(PARTY_START_AP - i * PARTY_START_STEP));
+    party.forEach((member, i) => member.enterBattle(rules.partyStartAp - i * rules.partyStartStep));
   }
 
   get phase(): BattlePhase {
@@ -69,7 +63,7 @@ export class Battle {
 
   /** 행동 게이지가 얼마나 찼는지(0~1). 1이면 행동할 차례다. */
   readiness(who: Combatant): number {
-    return Math.min(1, Math.max(0, who.ap / GAUGE_FULL));
+    return Math.min(1, Math.max(0, who.ap / this.rules.gaugeFull));
   }
 
   /**
@@ -77,11 +71,12 @@ export class Battle {
    * 지금의 게이지와 민첩만으로 셈한 예상이라, 배리어가 깨지거나 게이지가 밀리면 달라진다.
    */
   upcoming(count: number): Combatant[] {
+    const { gaugeRate, gaugeFull } = this.rules;
     const waits = [...this.party, ...this.enemies]
       .filter((who) => who.alive && who.speed > 0)
       .map((who) => {
-        const pace = who.speed * GAUGE_RATE;
-        return { who, wait: Math.max(0, GAUGE_FULL - who.ap) / pace, turn: GAUGE_FULL / pace };
+        const pace = who.speed * gaugeRate;
+        return { who, wait: Math.max(0, gaugeFull - who.ap) / pace, turn: gaugeFull / pace };
       });
     const order: Combatant[] = [];
     while (order.length < count && waits.length > 0) {
@@ -96,15 +91,16 @@ export class Battle {
   /** 시간을 dt초 흘린다. 명령을 기다리는 동안에는 아무 일도 일어나지 않는다. */
   tick(dt: number): BattleEvent[] {
     if (this.phaseValue !== 'running' || this.activeIndex !== null) return [];
+    const { gaugeRate, gaugeFull, barrierRegen } = this.rules;
     const events: BattleEvent[] = [];
     this.clockValue += dt;
 
     for (const member of this.party) {
       if (!member.alive) continue;
-      member.charge(member.speed * dt * GAUGE_RATE, GAUGE_FULL);
-      member.shield(dt * BARRIER_REGEN);
+      member.charge(member.speed * dt * gaugeRate, gaugeFull);
+      member.shield(dt * barrierRegen);
     }
-    const ready = this.party.findIndex((member) => member.alive && member.ap >= GAUGE_FULL);
+    const ready = this.party.findIndex((member) => member.alive && member.ap >= gaugeFull);
     if (ready >= 0) {
       this.activeIndex = ready;
       return [{ type: 'ready', actor: this.party[ready]!.id }];
@@ -112,8 +108,8 @@ export class Battle {
 
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
-      enemy.charge(enemy.spd * dt * GAUGE_RATE);
-      if (enemy.ap < GAUGE_FULL) continue;
+      enemy.charge(enemy.spd * dt * gaugeRate);
+      if (enemy.ap < gaugeFull) continue;
       enemy.spendTurn();
       const standing = this.party.filter((member) => member.alive);
       if (!standing.length) break;

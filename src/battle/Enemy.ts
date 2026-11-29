@@ -1,3 +1,4 @@
+import { DEFAULT_BALANCE, type DamageRules } from '../balance/BalanceSheet';
 import { Combatant } from './Combatant';
 
 /** 적 한 종류의 수치. */
@@ -21,8 +22,8 @@ export class Enemy extends Combatant {
   readonly boss: boolean;
   private readonly barrier: number;
 
-  constructor(spec: EnemySpec) {
-    super(spec.id, spec.name, spec.hp, spec.def, spec.hp, spec.bp);
+  constructor(spec: EnemySpec, damage: DamageRules = DEFAULT_BALANCE.rules.damage) {
+    super(spec.id, spec.name, spec.hp, spec.def, spec.hp, spec.bp, damage);
     this.atk = spec.atk;
     this.spd = spec.spd;
     this.boss = spec.boss ?? false;

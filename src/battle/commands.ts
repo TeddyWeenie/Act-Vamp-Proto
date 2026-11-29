@@ -194,10 +194,19 @@ export class Mend extends Command {
   }
 }
 
-/** 방어: 다음 피격을 절반으로 줄이고 배리어를 조금 채운다. */
+/** 방어: 다음 피격을 줄이고(얼마나 줄지는 전투원의 피해 규칙이 정한다) 배리어를 조금 채운다. */
 export class Guard extends Command {
-  constructor(private readonly barrier = 15) {
-    super('guard', '방어', 0, `다음 피격 피해 50% 감소 · BP ${barrier} 회복`);
+  /** guardRatio는 설명에 쓸 피해 배율이다. 실제로 줄이는 일은 Combatant.takeDamage가 한다. */
+  constructor(
+    private readonly barrier = 15,
+    guardRatio = 0.5,
+  ) {
+    super(
+      'guard',
+      '방어',
+      0,
+      `다음 피격 피해 ${Math.round((1 - guardRatio) * 100)}% 감소 · BP ${barrier} 회복`,
+    );
   }
 
   perform(context: CommandContext): void {
