@@ -9,6 +9,10 @@ import { Entity } from './Entity';
 
 /** 캐릭터를 가린 소품의 불투명도. 건물보다 덜 옅어져서 잎 사이로 비쳐 보이는 느낌을 낸다. */
 const FADED_OPACITY = 0.45;
+/** 그림의 거의 전부(양옆 투명한 가장자리는 조금 뺀다). */
+const WHOLE = { bottom: 0, top: 1, width: 0.85 };
+/** 나무 밑동의 폭(그림 폭에 대한 비율). */
+const TRUNK_WIDTH = 0.2;
 
 /**
  * 광장에 세워 놓는 소품(나무, 울타리, 통). 그림 한 장을 세운 것이고, 길을 막고 땅에 그림자를 드리운다.
@@ -21,6 +25,8 @@ export class Prop extends Entity implements Obstacle, Occluder {
   readonly footprint: Footprint;
 
   private readonly cover: Box3D | null;
+  /** 옅어지지 않는 부분. 나무는 밑동, 통이나 울타리는 그림 전체. 자리를 고를 때 그 뒤에 숨는 곳을 피하려고 쓴다. */
+  private readonly solid: Box3D;
   private occluding = false;
   private currentOpacity = 1;
 
@@ -44,6 +50,12 @@ export class Prop extends Entity implements Obstacle, Occluder {
     this.cover = placement.cover
       ? billboardCover({ x, z }, image.width, image.height, placement.cover)
       : null;
+    this.solid = billboardCover(
+      { x, z },
+      image.width,
+      image.height,
+      placement.cover ? { bottom: 0, top: placement.cover.bottom, width: TRUNK_WIDTH } : WHOLE,
+    );
   }
 
   get opacity(): number {
@@ -54,6 +66,14 @@ export class Prop extends Entity implements Obstacle, Occluder {
   occludes(target: OcclusionTarget, towardCamera: Vec3): boolean {
     if (!this.cover) return false;
     return isOccluded(target.position, target.occlusionHeights.slice(1), towardCamera, this.cover);
+  }
+
+  /** 잎처럼 옅어지는 부분이나, 통·울타리·나무 밑동처럼 옅어지지 않는 부분이 몸통이나 머리를 가리는지. */
+  hides(target: OcclusionTarget, towardCamera: Vec3): boolean {
+    const heights = target.occlusionHeights.slice(1);
+    return (
+      this.occludes(target, towardCamera) || isOccluded(target.position, heights, towardCamera, this.solid)
+    );
   }
 
   setOccluding(occluding: boolean): void {

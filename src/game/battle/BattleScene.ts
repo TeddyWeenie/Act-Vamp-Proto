@@ -40,7 +40,7 @@ export interface BattleSetup {
 /** 대형의 자리가 비었는지 볼 때 쓰는 발밑 반지름. 몸 너비보다 넉넉하게 잡아 벽이나 소품에 붙어 서지 않게 한다. */
 const CLEARANCE = 1.0;
 /** 대형을 세울 자리를 찾는 거리. 만난 자리에서 이보다 멀리 가지 않는다. */
-const SEARCH_RADIUS = 8;
+const SEARCH_RADIUS = 12;
 /** 자리로 걸어가는 데 주는 시간(초). 넘기면 자리로 바로 옮긴다. */
 const GATHER_LIMIT = 2.6;
 /** 맞은 뒤 다음 일까지의 시간(초). 여럿을 한꺼번에 맞힐 때는 마지막 대상 앞까지 짧게 끊는다. */

@@ -55,7 +55,10 @@ export class OcclusionSystem implements Updatable, SightMap {
       elevation: 0,
       halfWidth: PROBE_HALF_WIDTH,
     };
-    return !this.occluders.some((occluder) => occluder.occludes(probe, this.towardCamera));
+    // 옅어지는 것뿐 아니라 통이나 울타리처럼 옅어지지 않고 몸을 가리는 것도 피한다.
+    return !this.occluders.some((occluder) =>
+      (occluder.hides ?? occluder.occludes).call(occluder, probe, this.towardCamera),
+    );
   }
 
   update(_dt = 0): void {
