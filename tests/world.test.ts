@@ -111,6 +111,19 @@ describe('가림 검사', () => {
     occlusion.add(canopy);
     expect(occlusion.isInSight({ x: 3, z: 0 }, 2.9)).toBe(false);
   });
+
+  it('자리를 고를 때는 옅어지지 않는 통이나 울타리에 가리는 곳도 피한다', () => {
+    const { occlusion } = setup();
+    // 탐색 중에는 옅어지지 않지만(occludes가 false), 몸을 가리는 통.
+    const barrel: Occluder = {
+      occludes: () => false,
+      hides: (target) => target.position.x < 0,
+      setOccluding: () => {},
+    };
+    occlusion.add(barrel);
+    expect(occlusion.isInSight({ x: -1, z: 0 }, 2.4)).toBe(false);
+    expect(occlusion.isInSight({ x: 1, z: 0 }, 2.4)).toBe(true);
+  });
 });
 
 describe('충돌 지도', () => {

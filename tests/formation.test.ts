@@ -53,6 +53,14 @@ describe('전투 대형', () => {
     expect(nowhere.centre).toEqual({ x: 0, z: 0 });
   });
 
+  it('다 보이는 자리가 없으면 가리는 사람이 가장 적고, 아군이 가리지 않는 자리를 고른다', () => {
+    // x가 -1보다 작은 곳과 x가 6보다 큰 곳은 가린다고 친다. 대형 폭(약 7.7)이 그 사이(7)보다 넓어 누군가는 가린다.
+    const isSeen = (p: { x: number; z: number }) => p.x > -1 && p.x < 6;
+    const plan = findClearFormation({ x: 0, z: 0 }, 3, 2, () => true, DEFAULT_FORMATION, 8, isSeen);
+    expect(plan.party.every(isSeen)).toBe(true);
+    expect(plan.enemies.some((p) => !isSeen(p))).toBe(true);
+  });
+
   it('비어 있으면 만난 자리 그대로 선다', () => {
     const plan = findClearFormation({ x: 3, z: -2 }, 3, 2, () => true);
     expect(plan.centre).toEqual({ x: 3, z: -2 });

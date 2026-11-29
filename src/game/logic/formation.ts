@@ -62,10 +62,14 @@ function* nearby(origin: Readonly<Vec2>, maxRadius: number, stepSize: number): G
   }
 }
 
+/** 아군이 가리면 적이 가리는 것보다 이만큼 더 나쁘게 친다. 내 캐릭터가 안 보이면 명령을 고를 수 없다. */
+const ALLY_HIDDEN_WEIGHT = 3;
+
 /**
  * 만난 자리 가까이에서, 모든 사람이 건물이나 소품과 겹치지 않고 설 수 있는 대형을 찾는다.
  * 걷던 자리에서 싸우되 캐릭터가 벽이나 계단에 파묻히지 않게 하려는 것이다.
- * 되도록 아무도 나무나 건물 뒤에 가리지 않는 자리(isSeen)를 고르고, 그런 자리가 없으면 겹치지만 않는 자리를 고른다.
+ * 되도록 아무도 건물, 나무, 통, 울타리 뒤에 가리지 않는 자리(isSeen)를 고른다.
+ * 그런 자리가 없으면 겹치지 않는 자리 가운데 가리는 사람이 가장 적은 곳(아군을 더 무겁게 침)을 고른다.
  * 끝내 못 찾으면 만난 자리 그대로의 대형을 돌려준다(그때는 걸어가다 막힌 곳에 선다).
  */
 export function findClearFormation(
@@ -77,12 +81,20 @@ export function findClearFormation(
   maxRadius = 8,
   isSeen: (point: Readonly<Vec2>) => boolean = () => true,
 ): FormationPlan {
-  const standsWell = (point: Readonly<Vec2>) => isClear(point) && isSeen(point);
-  for (const fits of [standsWell, isClear]) {
-    for (const centre of nearby(origin, maxRadius, 1)) {
-      const plan = layoutFormation(centre, partyCount, enemyCount, shape);
-      if ([...plan.party, ...plan.enemies].every(fits)) return plan;
+  let best: FormationPlan | null = null;
+  let bestHidden = Infinity;
+  for (const centre of nearby(origin, maxRadius, 1)) {
+    const plan = layoutFormation(centre, partyCount, enemyCount, shape);
+    if (![...plan.party, ...plan.enemies].every(isClear)) continue;
+    const hidden =
+      plan.party.filter((p) => !isSeen(p)).length * ALLY_HIDDEN_WEIGHT +
+      plan.enemies.filter((p) => !isSeen(p)).length;
+    // 가까운 곳부터 살피므로, 다 보이는 자리를 처음 만나면 그곳이 가장 가까운 좋은 자리다.
+    if (hidden === 0) return plan;
+    if (hidden < bestHidden) {
+      best = plan;
+      bestHidden = hidden;
     }
   }
-  return layoutFormation(origin, partyCount, enemyCount, shape);
+  return best ?? layoutFormation(origin, partyCount, enemyCount, shape);
 }

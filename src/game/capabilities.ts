@@ -45,6 +45,11 @@ export interface SightMap {
 export interface Occluder {
   occludes(target: OcclusionTarget, towardCamera: Vec3): boolean;
   setOccluding(occluding: boolean): void;
+  /**
+   * 자리를 고를 때 쓰는 더 엄격한 검사: 스스로 옅어지지 않는 부분(통, 울타리, 나무 밑동)까지 몸을 가리는지.
+   * 없으면 occludes와 같다.
+   */
+  hides?(target: OcclusionTarget, towardCamera: Vec3): boolean;
 }
 
 /** 걸어 다닐 수 있는 공간. 장애물과 맵 경계를 안다. */
