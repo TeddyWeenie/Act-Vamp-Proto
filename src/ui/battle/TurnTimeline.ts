@@ -1,4 +1,5 @@
 import type { Combatant } from '../../battle/Combatant';
+import { TIMELINE_ART, timelineFaceFor } from '../../data/timelineArt';
 import { el } from '../dom';
 
 /** 시간 막대가 읽는 전투의 상태. Battle이 그대로 맞춘다. */
@@ -18,9 +19,20 @@ const SETBACK = 0.04;
 /** 뒤로 밀리는 모습과 "지연" 표시를 보여 주는 시간(밀리초). */
 const SETBACK_MS = 1400;
 /** 시간 막대의 길이(em). style.css의 .timeline-track 너비와 같아야 한다. */
-const TRACK_EM = 30;
+const TRACK_EM = 30.4;
 /** 같은 쪽 말끼리 겹치지 않게 벌려 두는 최소 간격(em). */
-const SPACING_EM = 2.05;
+const SPACING_EM = 2.2;
+
+type Mode = 'flowing' | 'paused' | 'acting';
+
+/** 시간 막대 왼쪽 홈에 보여 주는 지금의 시간 상태: 그림과 그 뜻. */
+const MODES: Readonly<Record<Mode, { readonly art: string; readonly label: string }>> = {
+  flowing: { art: TIMELINE_ART.flowing, label: '시간 흐름' },
+  paused: { art: TIMELINE_ART.paused, label: '시간 정지' },
+  acting: { art: TIMELINE_ART.acting, label: '행동 중' },
+};
+
+const url = (path: string) => `url("${path}")`;
 
 /**
  * 시간 막대 위의 말 하나. 행동 게이지가 찬 만큼 막대 위를 오른쪽으로 나아가고,
@@ -39,7 +51,11 @@ class TimelineToken {
   ) {
     this.root = el('span', `timeline-token ${side}`);
     this.root.title = who.name;
-    this.root.append(el('b', '', who.name.charAt(0)), this.delayTag);
+    // 종이 테두리 안에 얼굴을 넣는다. 얼굴 그림이 없는 사람은 이름 첫 글자를 쓴다.
+    const face = timelineFaceFor(who.name);
+    const portrait = el('i', 'timeline-face', face ? '' : who.name.charAt(0));
+    if (face) portrait.style.backgroundImage = url(face);
+    this.root.append(portrait, this.delayTag);
     this.delayTag.hidden = true;
   }
 
@@ -81,15 +97,25 @@ class TimelineToken {
 export class TurnTimeline {
   readonly root = el('div', 'timeline');
   private readonly state = el('span', 'timeline-state');
+  private readonly stateLabel = el('small', 'timeline-state-label');
   private readonly track = el('div', 'timeline-track');
   private tokens: TimelineToken[] = [];
   private lastClock = -1;
   private flowingUntil = 0;
 
   constructor() {
+    // 그림 경로는 data/timelineArt.ts 한 곳에 두고, 스타일은 변수로 받아 쓴다.
+    const art: Readonly<Record<string, string>> = {
+      '--timeline-plaque': TIMELINE_ART.plaque,
+      '--timeline-ally-ring': TIMELINE_ART.allyRing,
+      '--timeline-foe-ring': TIMELINE_ART.foeRing,
+      '--timeline-gate': TIMELINE_ART.gate,
+    };
+    for (const [name, path] of Object.entries(art)) this.root.style.setProperty(name, url(path));
     const gate = el('span', 'timeline-gate');
     gate.append(el('small', '', '행동'));
     this.track.append(el('span', 'timeline-line'), gate);
+    this.state.append(this.stateLabel);
     this.root.append(this.state, this.track);
   }
 
@@ -108,10 +134,12 @@ export class TurnTimeline {
     if (this.lastClock >= 0 && clock > this.lastClock) this.flowingUntil = now + 150;
     this.lastClock = clock;
     const flowing = !active && now < this.flowingUntil;
-    const mode = active ? 'paused' : flowing ? 'flowing' : 'acting';
+    const mode: Mode = active ? 'paused' : flowing ? 'flowing' : 'acting';
     if (this.root.dataset.mode !== mode) {
       this.root.dataset.mode = mode;
-      this.state.textContent = active ? '❚❚ 시간 정지' : flowing ? '▶ 시간 흐름' : '● 행동 중';
+      this.state.style.backgroundImage = url(MODES[mode].art);
+      this.stateLabel.textContent = MODES[mode].label;
+      this.state.title = MODES[mode].label;
     }
     const order = source.upcoming(2).filter((who) => who !== active);
     const next = order[0] ?? null;

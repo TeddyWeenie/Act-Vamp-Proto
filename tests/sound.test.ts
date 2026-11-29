@@ -50,6 +50,9 @@ class FakeEffects implements BattleEffects {
   mend(_at: unknown, kind: string): void {
     this.calls.push(`mend:${kind}`);
   }
+  vanish(): void {
+    this.calls.push('vanish');
+  }
 }
 
 const at = { x: 0, y: 1, z: 0 };

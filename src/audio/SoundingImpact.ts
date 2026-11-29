@@ -1,5 +1,5 @@
 import type { MendKind } from '../battle/events';
-import type { BattleActor } from '../game/battle/BattleActor';
+import type { BattleActor, FoeActor } from '../game/battle/BattleActor';
 import type { HitReport, ImpactFeedback } from '../game/battle/Impact';
 import type { Vec2 } from '../game/logic/view';
 import type { Soundtrack } from './Soundtrack';
@@ -18,5 +18,9 @@ export class SoundingImpact implements ImpactFeedback {
 
   restore(target: BattleActor, kind: MendKind): void {
     this.inner.restore(target, kind);
+  }
+
+  dissolve(target: FoeActor): void {
+    this.inner.dissolve(target);
   }
 }

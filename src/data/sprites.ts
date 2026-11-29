@@ -80,13 +80,20 @@ export type CardinalClip =
   | 'rightIdle'
   | 'rightWalk'
   | 'rightAttack'
-  | 'rightHurt';
+  | 'rightHurt'
+  | 'leftRun'
+  | 'rightRun';
 
 const lucienTop = (file: string) => `/assets/sprites/lucien-top/${file}.webp`;
 
 const walkLoop = { frames: 6, fps: 9, loop: true } as const;
 const thrust = { frames: 6, fps: 12, loop: false } as const;
 const breath = { frames: 4, fps: 4.5, loop: true } as const;
+/**
+ * 달리기 여섯 칸. 전투에서 적에게 달려들 때와 제자리로 돌아올 때 쓴다(걷는 속도의 2.4~3.2배).
+ * 보폭이 걷기보다 커서 칸을 조금 빨리 넘겨야 발이 미끄러지지 않는다.
+ */
+const sprint = { frames: 6, fps: 14, loop: true } as const;
 /** 맞아서 움찔했다가 다시 서는 네 칸. 짧아야 다음 동작을 늦추지 않는다. */
 const wince = { frames: 4, fps: 10, loop: false } as const;
 
@@ -130,6 +137,8 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
       cellAspect: 680 / CELL,
     },
     rightHurt: { url: lucienTop('right-hurt'), faces: 'right', ...wince, scale: 1, cellAspect: 640 / CELL },
+    leftRun: { url: lucienTop('left-run'), faces: 'left', ...sprint, scale: 0.91, cellAspect: 640 / CELL },
+    rightRun: { url: lucienTop('right-run'), faces: 'right', ...sprint, scale: 0.85, cellAspect: 640 / CELL },
   },
 };
 
@@ -146,6 +155,8 @@ function companionSheet(
   height: number,
   scales: CardinalScales,
   attackAspect: number,
+  /** 달리기 그림(왼쪽·오른쪽)이 있는지. 달려들지 않는 원거리형은 없어서 걷기 그림을 쓴다. */
+  runs = false,
 ): SpriteSheet<CardinalClip> {
   const file = (name: string) => `/assets/sprites/${folder}/${name}.webp`;
   const scale = (clip: CardinalClip) => scales[clip] ?? 1;
@@ -171,6 +182,18 @@ function companionSheet(
       rightIdle: { url: file('right-idle'), faces: 'right', ...breath, scale: scale('rightIdle') },
       rightWalk: { url: file('right-walk'), faces: 'right', ...walkLoop, scale: scale('rightWalk') },
       rightAttack: attack(),
+      leftRun: runs
+        ? { url: file('left-run'), faces: 'left', ...sprint, scale: scale('leftRun'), cellAspect: 640 / CELL }
+        : { url: file('left-walk'), faces: 'left', ...walkLoop, scale: scale('leftWalk') },
+      rightRun: runs
+        ? {
+            url: file('right-run'),
+            faces: 'right',
+            ...sprint,
+            scale: scale('rightRun'),
+            cellAspect: 640 / CELL,
+          }
+        : { url: file('right-walk'), faces: 'right', ...walkLoop, scale: scale('rightWalk') },
       // 동료의 맞는 그림은 아직 없어 이 칸은 쓰이지 않는다(CardinalHero의 hasHurtArt가 false). 그림 표의 약속을 지키려 넣어 둔다.
       rightHurt: { url: file('right-idle'), faces: 'right', ...wince, scale: scale('rightIdle') },
     },
@@ -181,12 +204,16 @@ function companionSheet(
 export const WOLF_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
   'wolf',
   2.6,
-  { rightAttack: 1.09 },
+  { rightAttack: 1.09, leftRun: 0.95, rightRun: 0.95 },
   768 / CELL,
+  true,
 );
 
 /** 에다(종이 오리기). 지팡이는 어느 방향에서나 오른손에 든다. 리시엔보다 조금 작다. */
 export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet('eda', 2.2, {}, 768 / CELL);
+
+/** 방향 없이 자세마다 그림 하나를 쓰는 인물(적, 대장장이)의 그림 이름. 기본 자세에 달리기를 더한다. */
+export type FigureClip = Pose | 'run';
 
 /**
  * 적은 왼쪽(아군 쪽)을 보는 그림 하나씩만 그린다. 오른쪽으로 걸을 때는 뒤집는다.
@@ -195,9 +222,10 @@ export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet('eda', 2.
 function foeSheet(
   folder: string,
   height: number,
-  scales: Partial<Record<Pose, number>>,
+  scales: Partial<Record<FigureClip, number>>,
   attackAspect: number,
-): SpriteSheet<Pose> {
+  runAspect = 1,
+): SpriteSheet<FigureClip> {
   const file = (name: string) => `/assets/sprites/${folder}/${name}.webp`;
   return {
     height,
@@ -211,49 +239,61 @@ function foeSheet(
         scale: scales.attack ?? 1,
         cellAspect: attackAspect,
       },
+      // 적에게 달려들 때의 빠른 이동. 걷기처럼 왼쪽을 보고 그렸고 오른쪽으로 돌아갈 때는 뒤집는다.
+      run: { url: file('run'), faces: 'left', ...sprint, scale: scales.run ?? 1, cellAspect: runAspect },
     },
   };
 }
 
 /** 폭주한 파수기. 몸이 넓적한 보일러 같은 기계라 키에 비해 폭이 크다. */
-export const SENTINEL: SpriteSheet<Pose> = foeSheet(
+export const SENTINEL: SpriteSheet<FigureClip> = foeSheet(
   'sentinel',
   2.9,
-  { walk: 0.955, attack: 1.057 },
+  { walk: 0.955, attack: 1.057, run: 1.0 },
+  640 / CELL,
   640 / CELL,
 );
 
 /** 균열의 잔향. 다리 없이 떠다니는 유령이다. */
-export const RIFT_ECHO: SpriteSheet<Pose> = foeSheet('echo', 2.3, { walk: 0.97 }, 680 / CELL);
+export const RIFT_ECHO: SpriteSheet<FigureClip> = foeSheet(
+  'echo',
+  2.3,
+  { walk: 0.97, run: 1.16 },
+  680 / CELL,
+  768 / CELL,
+);
 
 /**
  * 재의 종지기(보스). 금 간 청동 종을 머리에 쓴 거구로, 일행 누구보다 크다.
  * 공격 그림은 철퇴를 머리 위로 든 칸이 가장 커서 몸이 작게 잘렸으므로 그만큼 키운다.
  */
-export const BELLKEEPER: SpriteSheet<Pose> = foeSheet(
+export const BELLKEEPER: SpriteSheet<FigureClip> = foeSheet(
   'bellkeeper',
   3.9,
-  { walk: 1.01, attack: 1.18 },
+  { walk: 1.01, attack: 1.18, run: 1.06 },
   768 / CELL,
+  640 / CELL,
 );
 
 /** 혈정석 파수기. 폭주한 파수기의 자매 기계로, 혈정석 결정이 돋아 있고 붉은 창날로 찌른다. */
-export const BLOOD_WARDEN: SpriteSheet<Pose> = foeSheet(
+export const BLOOD_WARDEN: SpriteSheet<FigureClip> = foeSheet(
   'warden',
   3.0,
-  { walk: 1.015, attack: 1.08 },
+  { walk: 1.015, attack: 1.08, run: 1.27 },
   768 / CELL,
+  640 / CELL,
 );
 
 /**
  * 대장장이 그레타. 화로 앞에 서 있기만 하므로 앞모습 하나로 서고(idle), 강화할 때 모루를 내리친다(attack).
  * 걷지 않지만 그림 표의 약속을 지키려 걷기 칸에는 서 있는 그림을 넣는다.
  */
-export const SMITH: SpriteSheet<Pose> = {
+export const SMITH: SpriteSheet<FigureClip> = {
   height: 2.5,
   clips: {
     idle: { url: '/assets/sprites/smith/idle.webp', faces: 'center', ...breath, scale: 1 },
     walk: { url: '/assets/sprites/smith/walk.webp', faces: 'center', ...breath, scale: 1 },
+    run: { url: '/assets/sprites/smith/walk.webp', faces: 'center', ...breath, scale: 1 },
     attack: {
       url: '/assets/sprites/smith/attack.webp',
       faces: 'center',

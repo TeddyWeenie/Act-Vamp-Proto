@@ -24,6 +24,9 @@ export interface CharacterBody {
 
 /** 이동 거리의 이 비율도 나아가지 못하면 막힌 것으로 본다. */
 const BLOCKED_RATIO = 0.2;
+/** 쓰러져 사라질 때 몸이 주저앉는 정도(키에 대한 비율)와 옆으로 퍼지는 정도. 종이가 구겨지며 내려앉는 모습이다. */
+const VANISH_SQUASH = 0.45;
+const VANISH_SPREAD = 0.12;
 
 /**
  * 걸어 다니는 2D 캐릭터의 공통 뼈대.
@@ -42,6 +45,9 @@ export abstract class Character<Clip extends string>
   private direction: Facing;
   private fallen = false;
   private readonly recoilMotion = new Recoil();
+  /** 사라지는 중이면 남은 시간과 전체 시간(초). */
+  private vanishLeft = 0;
+  private vanishSpan = 0;
 
   protected constructor(
     private readonly sprite: SpriteAnimator<Clip>,
@@ -119,6 +125,29 @@ export abstract class Character<Clip extends string>
     this.lean();
   }
 
+  /**
+   * 쓰러져 seconds 동안 구겨지듯 주저앉으며 옅어지고, 다 사라지면 장면에서 감춘다.
+   * 찢어져 흩어지는 종이는 이펙트가 그 위에 함께 그린다.
+   */
+  vanish(seconds: number): void {
+    this.vanishLeft = Math.max(seconds, 0.01);
+    this.vanishSpan = this.vanishLeft;
+  }
+
+  /** 사라지는 중인지. 다 사라진 뒤에는 false다. */
+  get vanishing(): boolean {
+    return this.vanishLeft > 0;
+  }
+
+  /** 사라졌던 몸을 원래대로 되돌려 다시 보이게 한다(진 전투를 다시 할 때). */
+  restore(): void {
+    this.vanishLeft = 0;
+    this.vanishSpan = 0;
+    this.sprite.setOpacity(1);
+    this.root.scale.set(1, 1, 1);
+    this.setVisible(true);
+  }
+
   /** 맞아서 dir 쪽으로 distance만큼 밀렸다가 돌아온다. 실제 자리는 그대로이고 보이는 자리만 움직인다. */
   recoil(dir: Readonly<Vec2>, distance: number): void {
     this.recoilMotion.push(dir, distance);
@@ -157,7 +186,24 @@ export abstract class Character<Clip extends string>
     this.sprite.faceLeft(this.direction.left);
     this.sprite.setPosition(this.current.x + shove.x, this.current.z + shove.z, this.elevation);
     this.lean();
+    this.fade(dt);
     this.sprite.update(dt);
+  }
+
+  /** 사라지는 중이면 주저앉히고 옅게 하고, 다 사라지면 감춘다. */
+  private fade(dt: number): void {
+    if (this.vanishLeft <= 0) return;
+    this.vanishLeft = Math.max(0, this.vanishLeft - dt);
+    // 처음에는 천천히, 끝으로 갈수록 빨리 무너진다.
+    const t = 1 - this.vanishLeft / this.vanishSpan;
+    const k = t * t;
+    this.root.scale.set(1 + VANISH_SPREAD * k, 1 - VANISH_SQUASH * k, 1);
+    this.sprite.setOpacity(1 - k);
+    if (this.vanishLeft === 0) {
+      this.setVisible(false);
+      this.root.scale.set(1, 1, 1);
+      this.sprite.setOpacity(1);
+    }
   }
 
   /** 쓰러졌으면 옆으로 눕히고, 맞아서 흔들리는 중이면 그만큼 기울인다. */

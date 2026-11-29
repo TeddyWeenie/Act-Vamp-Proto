@@ -378,6 +378,22 @@ export class PaperEffects extends Entity implements BattleEffects {
     }
   }
 
+  vanish(at: Readonly<Vec3>, size: number): void {
+    // 몸 가운데에서 종이가 찢어지며 구름처럼 피어오르고, 찢긴 조각이 사방으로 날린다.
+    this.flip('vanish', size * 1.35, at, { life: 0.75 });
+    const colours = ['#d9d2c3', '#8f8a86', '#7d5a8c', '#a63a3a', '#e8c46a'];
+    for (let i = 0; i < 14; i++) {
+      const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = 2 + Math.random() * 2.6;
+      const velocity = {
+        x: Math.cos(angle) * speed,
+        y: 2.5 + Math.random() * 3.5,
+        z: Math.sin(angle) * speed * 0.6,
+      };
+      this.scrap(colours[i % colours.length]!, 0.2 + Math.random() * 0.18, at, velocity, 0.7);
+    }
+  }
+
   mend(at: Readonly<Vec3>, kind: MendEffect): void {
     const style = MENDS[kind];
     this.flip(

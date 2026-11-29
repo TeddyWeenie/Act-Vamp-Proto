@@ -119,6 +119,8 @@ export interface SpriteAnimator<Clip extends string> extends Updatable {
   setPosition(x: number, z: number, height: number): void;
   /** 맞았을 때 seconds 동안 하얗게 번쩍였다가 돌아온다. */
   flash(seconds: number): void;
+  /** 그림과 발밑 그림자를 함께 옅게 한다(1이면 그대로, 0이면 보이지 않음). 쓰러져 사라질 때 쓴다. */
+  setOpacity(opacity: number): void;
 }
 
 /** 장면에 세운 움직이지 않는 그림. 소품은 이것이 어떻게 그려지는지 알 필요가 없다. */
@@ -198,4 +200,6 @@ export interface BattleEffects {
   slash(at: Readonly<Vec3>, away: Readonly<Vec2>): void;
   /** at(가슴 높이)에서 회복·배리어·방어 효과가 피어난다. */
   mend(at: Readonly<Vec3>, kind: MendEffect): void;
+  /** 쓰러진 적이 at(가슴 높이)에서 찢어진 종이와 종이 구름으로 흩어진다. size는 그 적의 키다. */
+  vanish(at: Readonly<Vec3>, size: number): void;
 }

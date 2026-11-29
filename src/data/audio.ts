@@ -47,6 +47,7 @@ export const SOUND_CUES = {
   victory: { file: sfx('victory'), gain: 0.7 },
   defeat: { file: sfx('defeat'), gain: 0.7 },
   knockout: { file: sfx('knockout'), gain: 0.7 },
+  tear: { file: sfx('tear'), gain: 0.6, jitter: 0.06 },
   forge: { file: sfx('forge'), gain: 0.6 },
   reward: { file: sfx('ui-select'), gain: 0.5, rate: 1.5 },
   whoosh: { file: sfx('slash'), gain: 0.3, rate: 0.6 },

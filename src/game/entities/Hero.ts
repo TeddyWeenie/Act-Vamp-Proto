@@ -24,7 +24,7 @@ export class Hero extends Character<HeroClip> {
 
   protected clipFor(pose: Stance, facing: Readonly<Facing>): HeroClip {
     if (pose === 'attack') return facing.back ? 'backAttack' : 'attack';
-    if (pose === 'walk') return facing.back ? 'backWalk' : 'walk';
+    if (pose === 'walk' || pose === 'run') return facing.back ? 'backWalk' : 'walk';
     return facing.back ? 'backIdle' : 'idle';
   }
 }

@@ -32,6 +32,8 @@ export const FX_SHEETS = {
   heal: '/assets/fx/heal.webp',
   /** 배리어 회복. */
   barrierUp: '/assets/fx/barrier-up.webp',
+  /** 쓰러진 적이 찢어져 종이 구름으로 흩어짐. */
+  vanish: '/assets/fx/vanish.webp',
   /** 흩날리는 종이 조각 여섯 가지(칸마다 다른 모양, 흰 종이라 색을 입혀 쓴다). */
   scraps: '/assets/fx/scraps.webp',
 } as const;

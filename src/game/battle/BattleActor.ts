@@ -214,9 +214,23 @@ export class AllyActor extends BattleActor {
   }
 }
 
-/** 적: 쓰러지면 장면에서 사라진다. */
+/** 쓰러진 적이 구겨지며 사라지는 시간(초). 찢어져 흩어지는 이펙트와 길이를 맞췄다. */
+const VANISH_SECONDS = 0.6;
+
+/** 적: 쓰러지면 구겨지며 옅어지다 장면에서 사라진다(찢어진 종이는 이펙트가 그린다). */
 export class FoeActor extends BattleActor {
+  /** 쓰러진 몸을 사라지게 한다. 이펙트와 같은 순간에 부른다. */
+  fallAway(): void {
+    if (this.body.hidden || this.body.vanishing) return;
+    this.body.vanish(VANISH_SECONDS);
+  }
+
   refresh(): void {
-    this.body.setVisible(this.combatant.alive);
+    if (this.combatant.alive) {
+      if (this.body.hidden || this.body.vanishing) this.body.restore();
+      return;
+    }
+    // 사라지는 중이면 끝까지 보여 주고, 연출 없이 쓰러졌으면(전투를 끝낼 때) 바로 감춘다.
+    if (!this.body.vanishing) this.body.setVisible(false);
   }
 }

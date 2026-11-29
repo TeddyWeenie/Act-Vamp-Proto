@@ -1,8 +1,7 @@
 import type { SuppliesState } from '../battle/Supplies';
-import type { Pose } from '../game/states/characterStates';
 import type { ActorSpec, FixtureSpec } from './chapter1Scene';
 import type { Line } from './chapter1';
-import { RIFT_ECHO } from './sprites';
+import { RIFT_ECHO, type FigureClip } from './sprites';
 
 /**
  * 회색종 마을의 주민과 곁가지 전투. 주민은 집 앞에 서서 진행 단계마다 다른 이야기를 하고,
@@ -251,7 +250,7 @@ export const TOWNSFOLK: readonly FolkSpec[] = [
 
 /** 물레방앗간 서쪽 빈터의 곁가지 전투. 첫 선택 뒤부터 보스를 쓰러뜨리기 전까지 열려 있다. */
 export const RIVERSIDE: {
-  readonly foes: readonly ActorSpec<Pose>[];
+  readonly foes: readonly ActorSpec<FigureClip>[];
   readonly radius: number;
   readonly opening: string;
   readonly lines: readonly Line[];

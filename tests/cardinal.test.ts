@@ -67,6 +67,7 @@ class FakeSprite implements SpriteAnimator<CardinalClip> {
   play(clip: CardinalClip): void {
     this.clip = clip;
   }
+  setOpacity(): void {}
   faceLeft(left: boolean): void {
     this.left = left;
   }

@@ -62,6 +62,11 @@ export class SoundingEffects implements BattleEffects {
     this.sound.cue(MEND_SOUNDS[kind]);
     this.inner.mend(at, kind);
   }
+
+  vanish(at: Readonly<Vec3>, size: number): void {
+    this.sound.cue('tear');
+    this.inner.vanish(at, size);
+  }
 }
 
 /** 처음으로 닿았다고 읽히는 순간에 한 번 알린다. */

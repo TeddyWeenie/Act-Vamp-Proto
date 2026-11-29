@@ -5,10 +5,14 @@ import type { Vec2 } from '../logic/view';
 export type Pose = 'idle' | 'walk' | 'attack';
 
 /**
- * 캐릭터가 취할 수 있는 모든 자세. 기본 자세에 맞는 자세(hurt)를 더한 것이다.
+ * 캐릭터가 취할 수 있는 모든 자세. 기본 자세에 맞는 자세(hurt)와 달리기(run)를 더한 것이다.
  * 맞는 그림이 없는 캐릭터는 맞는 자세에 들지 않는다(Character.wince).
+ * 달리기 그림이 없는 캐릭터는 하위 클래스가 달리기 자세를 걷기 그림으로 보여 준다.
  */
-export type Stance = Pose | 'hurt';
+export type Stance = Pose | 'hurt' | 'run';
+
+/** 걷는 속도에 이 배율 이상을 곱해 움직이면 걷지 않고 달린다(전투에서 적에게 달려들기, 제자리로 돌아오기). */
+export const RUN_PACE = 1.6;
 
 /** 상태가 캐릭터에게 시킬 수 있는 일. 상태는 캐릭터의 나머지 속을 보지 못한다. */
 export interface CharacterActions {
@@ -52,7 +56,7 @@ class WalkState extends CharacterState {
     const advanced = character.walk(intent, dt);
     // 벽에 막히면 제자리걸음을 하지 않고 서며, 클릭 이동은 그만둔다.
     if (!advanced) character.controller.stop();
-    character.show(advanced ? 'walk' : 'idle');
+    character.show(advanced ? ((intent.pace ?? 1) >= RUN_PACE ? 'run' : 'walk') : 'idle');
     return this;
   }
 }
@@ -84,10 +88,14 @@ class HurtState extends CharacterState {
   }
 }
 
+const walk = new WalkState();
+
 /** 상태는 자기 데이터를 갖지 않으므로 모든 캐릭터가 같은 객체를 함께 쓴다. */
 export const CHARACTER_STATES: Readonly<Record<Stance, CharacterState>> = {
   idle: new IdleState(),
-  walk: new WalkState(),
+  walk,
   attack: new AttackState(),
   hurt: new HurtState(),
+  // 달리기는 걷기와 같은 상태다. 빠르기에 따라 걷기 상태가 달리기 그림을 고른다.
+  run: walk,
 };
