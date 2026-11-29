@@ -137,8 +137,8 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
       cellAspect: 680 / CELL,
     },
     rightHurt: { url: lucienTop('right-hurt'), faces: 'right', ...wince, scale: 1, cellAspect: 640 / CELL },
-    leftRun: { url: lucienTop('left-run'), faces: 'left', ...sprint, scale: 0.91, cellAspect: 640 / CELL },
-    rightRun: { url: lucienTop('right-run'), faces: 'right', ...sprint, scale: 1, cellAspect: 640 / CELL },
+    leftRun: { url: lucienTop('left-run'), faces: 'left', ...sprint, scale: 0.946, cellAspect: 640 / CELL },
+    rightRun: { url: lucienTop('right-run'), faces: 'right', ...sprint, scale: 0.893, cellAspect: 640 / CELL },
   },
 };
 
@@ -204,7 +204,7 @@ function companionSheet(
 export const WOLF_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
   'wolf',
   2.6,
-  { rightAttack: 1.09, leftRun: 0.95, rightRun: 0.95 },
+  { rightAttack: 1.09, leftRun: 0.95, rightRun: 0.964 },
   768 / CELL,
   true,
 );
@@ -249,7 +249,7 @@ function foeSheet(
 export const SENTINEL: SpriteSheet<FigureClip> = foeSheet(
   'sentinel',
   2.9,
-  { walk: 0.955, attack: 1.057, run: 1.0 },
+  { walk: 0.955, attack: 1.057, run: 1.115 },
   640 / CELL,
   640 / CELL,
 );
@@ -270,7 +270,7 @@ export const RIFT_ECHO: SpriteSheet<FigureClip> = foeSheet(
 export const BELLKEEPER: SpriteSheet<FigureClip> = foeSheet(
   'bellkeeper',
   3.9,
-  { walk: 1.01, attack: 1.18, run: 1.06 },
+  { walk: 1.01, attack: 1.18, run: 1.083 },
   768 / CELL,
   640 / CELL,
 );
