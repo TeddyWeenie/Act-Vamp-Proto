@@ -25,7 +25,7 @@ src/
     control/               캐릭터를 조종하는 방법: 키보드, 클릭, 플레이어, 연출(Scripted), 갈아 끼우기(Switch), 따라 걷기(Trail, Escort)
     systems/               여러 객체에 걸친 규칙: 충돌 지도, 가림 검사, 카메라 초점
     staging/               카메라 구도와 그에 딸린 그림·배치의 묶음: Staging, QuarterStaging, TopStaging
-    story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene, PassageScene, ForgeScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story), 대장간 조립(ForgeWing)
+    story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene, PassageScene, ForgeScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story), 대장간 조립(ForgeWing), 마을 주민·곁가지 전투 조립(VillageWing)
     battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena, StrikeStyle(공격 방식), ImpactDirector(타격감)
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
   render/                  화면 표현: 카메라, 스프라이트, 모델 보관소
@@ -210,6 +210,13 @@ BaseLook (추상)
 - `ForgeWing`이 방, 소품, 대장장이, 문 두 곳, 대장장이 자리를 무대에 올립니다. 대장장이에게 말을 걸면 인사(`TalkScene`) 뒤에 강화 화면(`ForgeScene`)이 열리고, 화면을 닫으면 여정을 저장합니다(`JourneyRecorder`, 실제로는 `SaveSlot`).
 - 강화 화면(`ForgeView`)은 `ForgeDesk` 약속만 압니다. 값 계산은 `Forge`, 물자와 일행은 `Campaign`이 맡고, 둘을 잇는 것은 `ForgeCounter`입니다. 강화가 되면 `Workshop.hammer()`로 대장장이(`Smithy`)가 모루를 내리칩니다.
 - 배치(방 크기, 소품 자리, 문 자리, 들어온 뒤 서는 자리)는 `data/forgeScene.ts`, 마을 쪽 건물 자리는 `data/town.ts`의 `FORGE_SITE`에 있습니다. 문 앞 계단 높이는 `?debug`로 발 높이를 재어 잡았습니다.
+
+## 마을 주민과 곁가지 전투
+
+- `VillageWing`이 주민 넷(`data/townsfolk.ts`의 `TOWNSFOLK`)을 집 앞에 세우고 말을 거는 자리를 만듭니다. 주민은 진행 단계(0~3)마다 다른 말을 하고, 처음 만나면(방앗간 아이는 곁가지 전투를 이긴 뒤) 한 번만 선물을 줍니다.
+- 한 번만 일어나는 일은 `Campaign.mark(id)`로 적고 `has(id)`로 묻습니다(`met:<주민>`, `gift:<주민>`, `won:riverside`). 저장에는 `marks` 목록으로 들어가고, 이 목록이 없는 옛 저장도 그대로 읽습니다.
+- 곁가지 전투(`ENCOUNTERS.riverside`)는 첫 선택 뒤부터 보스 전까지 물레방앗간 서쪽 빈터에서 열립니다. 다음 단계(`nextStage`)가 없어 이겨도 진행 단계는 그대로입니다. 전투는 `Chapter1Story`가 빌려준 `fight`로 열어, 본 줄거리 전투와 같은 대형·연출·저장을 씁니다.
+- 수첩은 만난 주민만 「세계와 인물」에 올리고(`JournalBook`), 여정 기록은 표시마다 정해 둔 줄을 덧붙입니다(`Chronicle`).
 
 ## 성능을 위해 지키는 것
 

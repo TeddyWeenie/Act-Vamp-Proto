@@ -11,6 +11,8 @@ export interface CampaignState {
   readonly choice: Faction | null;
   readonly supplies: SuppliesState;
   readonly party: readonly MemberState[];
+  /** 한 번만 일어나는 일의 표시(주민을 만남, 선물을 받음, 곁가지 전투를 이김). 옛 저장에는 없다. */
+  readonly marks?: readonly string[];
 }
 
 /** 첫 선택이 주는 보탬. */
@@ -27,6 +29,7 @@ export class Campaign {
   readonly supplies: Supplies;
   private stageValue = 0;
   private choiceValue: Faction | null = null;
+  private readonly marks = new Set<string>();
 
   constructor(heroes: readonly HeroSpec[], supplies: SuppliesState) {
     this.party = heroes.map((spec) => new PartyMember(spec));
@@ -53,6 +56,18 @@ export class Campaign {
     return true;
   }
 
+  /** 한 번만 일어나는 일을 적어 둔다. 처음 적었으면 true, 이미 있었으면 false. */
+  mark(id: string): boolean {
+    if (this.marks.has(id)) return false;
+    this.marks.add(id);
+    return true;
+  }
+
+  /** 그 일이 이미 일어났는지. */
+  has(id: string): boolean {
+    return this.marks.has(id);
+  }
+
   /** 전투 한 판을 연다. */
   engage(encounter: EncounterSpec): Battle {
     return new Battle(
@@ -71,7 +86,8 @@ export class Campaign {
       member.gainXp(xp);
       member.recover();
     }
-    this.stageValue = encounter.nextStage;
+    // 곁가지 전투처럼 다음 단계가 없는 전투는 단계를 그대로 둔다.
+    this.stageValue = encounter.nextStage ?? this.stageValue;
     return true;
   }
 
@@ -86,6 +102,7 @@ export class Campaign {
       choice: this.choiceValue,
       supplies: this.supplies.save(),
       party: this.party.map((member) => member.save()),
+      marks: [...this.marks],
     };
   }
 
@@ -94,5 +111,7 @@ export class Campaign {
     this.choiceValue = state.choice;
     this.supplies.load(state.supplies);
     this.party.forEach((member, i) => member.load(state.party[i]!));
+    this.marks.clear();
+    for (const id of state.marks ?? []) this.marks.add(id);
   }
 }

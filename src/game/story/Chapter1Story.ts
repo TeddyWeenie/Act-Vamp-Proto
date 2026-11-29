@@ -25,6 +25,7 @@ import {
 } from '../../data/chapter1Scene';
 import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
 import { CHRONICLE, ENDING_ART, GUIDE, PEOPLE } from '../../data/journal';
+import { TOWNSFOLK } from '../../data/townsfolk';
 import { HERO_SPECS, START_SUPPLIES } from '../../data/party';
 import { Campaign } from '../../story/Campaign';
 import { Chronicle } from '../../story/Chronicle';
@@ -62,20 +63,24 @@ import { ResultScene } from './ResultScene';
 import { StoryDirector, type ExploreListener } from './StoryDirector';
 import { TalkScene } from './TalkScene';
 import { TitleScene } from './TitleScene';
+import { VillageWing, type StagedVillage } from './VillageWing';
 import { CircleSpot, type Hotspot, type StoryScene } from './scene';
 import type { QuestContent, TitleContent } from './screens';
 import type { Story, StoryKit, StoryScreens } from './Story';
 
 /**
- * 제1장: 오린과의 대화와 선택, 동력로 앞의 조우, 그 자리에서 벌어지는 전투, 결과 화면, 그리고 룬 대장간(ForgeWing).
+ * 제1장: 오린과의 대화와 선택, 동력로 앞의 조우, 그 자리에서 벌어지는 전투, 결과 화면,
+ * 그리고 룬 대장간(ForgeWing)과 마을 주민·곁가지 전투(VillageWing).
  * 누가 어디에 서는지는 data/chapter1Scene.ts가, 대사는 data/chapter1.ts가 정하고,
  * 이 클래스는 그것들을 인물·자리·장면 객체로 엮기만 한다.
  */
 export class Chapter1Story implements Story, ExploreListener {
   private readonly campaign = new Campaign(HERO_SPECS, START_SUPPLIES);
   private escort: Escort | null = null;
+  private village: StagedVillage | null = null;
   private readonly book = new JournalBook(this.campaign, new Chronicle(CHRONICLE), () => this.quest(), {
     people: PEOPLE,
+    folk: TOWNSFOLK.map((folk) => ({ id: folk.id, ...folk.entry })),
     world: LORE,
     guide: GUIDE,
   });
@@ -292,6 +297,15 @@ export class Chapter1Story implements Story, ExploreListener {
     const forge = await new ForgeWing(this.campaign, this.screens, this.recorder, escort).stage(kit);
     hotspots.push(...forge.hotspots);
 
+    // 집 앞의 주민들과 물레방앗간 서쪽 빈터의 곁가지 전투.
+    const village = await new VillageWing(this.campaign, this.screens, this.recorder).stage(
+      kit,
+      fight,
+      styles.close,
+    );
+    this.village = village;
+    hotspots.push(...village.hotspots);
+
     const director = new StoryDirector(
       { hero, control: kit.control, player: kit.player, scripted: kit.heroLead },
       hotspots,
@@ -321,6 +335,7 @@ export class Chapter1Story implements Story, ExploreListener {
   /** 탐색으로 돌아올 때마다: 할 일 표시를 고치고, 동료가 합류한 뒤라면 다시 따라오게 한다. */
   exploring(): void {
     this.screens.quest.show(this.quest());
+    this.village?.refresh();
     if (this.campaign.stage >= 1) this.escort?.follow();
   }
 

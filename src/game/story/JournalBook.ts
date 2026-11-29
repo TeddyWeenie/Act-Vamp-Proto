@@ -1,10 +1,13 @@
 import type { Campaign } from '../../story/Campaign';
 import type { Chronicle } from '../../story/Chronicle';
+import { metMark } from '../../data/townsfolk';
 import type { JournalEntry, JournalPage, QuestContent } from './screens';
 
 /** 수첩에 담을 변하지 않는 글(인물 소개, 세계 설정, 조작 안내). */
 export interface JournalLore {
   readonly people: readonly JournalEntry[];
+  /** 마을 주민. 만난 사람만 쪽에 오른다. */
+  readonly folk?: readonly (JournalEntry & { readonly id: string })[];
   readonly world: readonly JournalEntry[];
   readonly guide: readonly JournalEntry[];
 }
@@ -24,9 +27,20 @@ export class JournalBook {
   pages(): JournalPage[] {
     return [
       { id: 'log', label: '여정 기록', entries: this.log() },
-      { id: 'world', label: '세계와 인물', entries: [...this.lore.people, ...this.lore.world] },
+      {
+        id: 'world',
+        label: '세계와 인물',
+        entries: [...this.lore.people, ...this.met(), ...this.lore.world],
+      },
       { id: 'guide', label: '안내', entries: this.lore.guide },
     ];
+  }
+
+  /** 만난 주민의 소개. */
+  private met(): JournalEntry[] {
+    return (this.lore.folk ?? [])
+      .filter((folk) => this.campaign.has(metMark(folk.id)))
+      .map(({ title, sub, body }) => ({ title, sub, body }));
   }
 
   private log(): JournalEntry[] {

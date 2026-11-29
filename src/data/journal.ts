@@ -1,6 +1,7 @@
 // 여행 수첩과 결말 화면에 쓰는 문구와 그림.
 import type { ChronicleText } from '../story/Chronicle';
 import type { Faction } from './chapter1';
+import { RIVERSIDE, RIVERSIDE_MARK } from './townsfolk';
 
 export const CHRONICLE: ChronicleText = {
   met: '광장에서 기록관 오린에게 종이 멎은 날의 이야기를 들었다.',
@@ -11,6 +12,7 @@ export const CHRONICLE: ChronicleText = {
   },
   firstVictory: '동력로 앞에서 폭주한 파수기와 균열의 잔향을 멈췄다. 핵심부로 가는 길이 드러났다.',
   boss: '핵심부에서 재의 종지기를 쓰러뜨리고 종을 멈췄다. 원본 기록의 마지막 장은 지워져 있었다.',
+  marks: { [RIVERSIDE_MARK]: RIVERSIDE.chronicle },
   empty: '아직 기록된 사건이 없다. 광장의 기록관과 이야기해 보자.',
 };
 

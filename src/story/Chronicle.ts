@@ -11,6 +11,8 @@ export interface ChronicleText {
   readonly firstVictory: string;
   /** 보스를 쓰러뜨렸을 때. */
   readonly boss: string;
+  /** 한 번만 일어나는 일(곁가지 전투 등)의 표시마다 덧붙는 줄. */
+  readonly marks?: Readonly<Record<string, string>>;
   /** 아직 아무 일도 없을 때. */
   readonly empty: string;
 }
@@ -22,11 +24,15 @@ export interface ChronicleText {
 export class Chronicle {
   constructor(private readonly text: ChronicleText) {}
 
-  lines(state: Pick<CampaignState, 'stage' | 'choice'>): string[] {
+  lines(state: Pick<CampaignState, 'stage' | 'choice' | 'marks'>): string[] {
     const { stage, choice } = state;
     if (stage < 1) return [this.text.empty];
     const lines = [this.text.met];
     if (choice) lines.push(this.text.choice[choice]);
+    for (const mark of state.marks ?? []) {
+      const line = this.text.marks?.[mark];
+      if (line) lines.push(line);
+    }
     if (stage >= 2) lines.push(this.text.firstVictory);
     if (stage >= 3) lines.push(this.text.boss);
     return lines;

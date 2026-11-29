@@ -93,7 +93,10 @@ export class SaveCodec {
       if (!member) return null;
       party.push(member);
     }
-    return { stage: stage as number, choice: choice as Faction | null, supplies, party };
+    // 표시는 나중에 생겼으므로 없으면 빈 목록이다. 있는데 글자 목록이 아니면 말이 안 된다.
+    const marks = raw.marks ?? [];
+    if (!Array.isArray(marks) || !marks.every((mark) => typeof mark === 'string')) return null;
+    return { stage: stage as number, choice: choice as Faction | null, supplies, party, marks };
   }
 
   private supplies(raw: unknown): SuppliesState | null {
