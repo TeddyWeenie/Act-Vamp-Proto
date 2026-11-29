@@ -9,7 +9,8 @@
 src/
   main.ts                  시작점. 화면(DOM)과 이야기를 만들어 GameFactory에 넘기고 게임을 실행한다
   battle/                  전투 규칙: Combatant(아군 PartyMember, 적 Enemy), Command(기술), Battle(한 판의 진행), Supplies
-  story/                   이야기의 수치와 진행: Campaign(일행, 물자, 단계), Conversation(대화 한 묶음)
+  story/                   이야기의 수치와 진행: Campaign(일행, 물자, 단계, 야영), Conversation(대화 한 묶음)
+  progress/                전투 밖의 성장과 기록: Forge(장비 강화·무기 바꿔 들기), SaveCodec(저장 글자 ↔ 상태, 검증), SaveSlot(저장·이어하기), SaveStore(저장소 약속과 구현)
   core/rules.js            3D 프로토타입의 전투 규칙 원본. 새 클래스와 결과가 같은지 견주는 기준으로 남겨 둔다
   data/                    바꿔 끼우는 내용: 대사, 스프라이트 표, 마을 배치, 캐릭터 수치, 전투 구성, 장면 배치
   game/
@@ -107,6 +108,8 @@ BaseLook (추상)
 
 - 필드는 모두 `private`이고, 밖에서 필요한 값만 읽기 전용 getter로 내놓습니다(`Character.position`, `Building.opacity`, `PointerMove.destination`).
 - 상태 클래스는 `CharacterActions`라는 좁은 창구로만 캐릭터를 다룹니다. 캐릭터의 스프라이트나 충돌 공간을 직접 만지지 못합니다.
+- 장비 강화 단계와 무기 형태는 `PartyMember` 안에 감춰 두고, 값을 치르는 일은 `Forge`만 합니다. `Forge`는 물자(`Supplies.spend`)가 모자라면 아무것도 바꾸지 않습니다. 강화된 공격력과 배리어 한도는 `PartyMember`가 스스로 계산합니다.
+- 저장 파일을 믿을 수 있는지는 `SaveCodec`만 판단합니다. 깨졌거나 말이 안 되는 값(레벨 0, 강화 +4, 일행 순서 바뀜, 선택 없이 진행된 단계)은 통째로 버리고, 불러오기는 아무것도 바꾸지 않습니다. 한도를 넘는 생명력·배리어·마력은 `PartyMember.load`가 한도로 깎습니다.
 - 전투 수치(`Combatant`의 생명력, 배리어, 행동 게이지)는 밖에서 직접 고치지 못하고 `takeDamage`, `heal`, `charge` 같은 행동으로만 바뀝니다. 전투에서 지면 `Campaign.save()`로 떠 둔 상태를 `load()`로 되돌립니다.
 - 대화가 어디까지 왔는지는 `Conversation`만 알고, 대화창(`DialogueView`)은 그것을 그리기만 합니다.
 - 캐릭터는 "왼쪽을 본다"는 사실만 스프라이트에 알립니다(`SpriteAnimator.faceLeft`). 그림이 원래 어느 쪽을 보고 그려졌는지(`SpriteClip.faces`)와 실제로 뒤집을지는 `SpriteView`만 압니다. 그림을 다시 그려 방향이 바뀌어도 표의 값 하나만 고치면 됩니다.
@@ -114,13 +117,13 @@ BaseLook (추상)
 
 ## SOLID
 
-| 원칙            | 적용                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 단일 책임       | `Game`은 박자, `World`는 등록과 진행, `CollisionMap`은 충돌, `OcclusionSystem`은 가림, `GameFactory`는 조립만 맡습니다. 불러오기(`SpriteFactory`, `ModelLibrary`)와 보여 주기(`SpriteView`, `Building`)도 나눴습니다. 전투는 규칙(`Battle`), 연출의 박자(`BattleScene`), 싸움터 꾸미기(`Arena`), 화면 표시(`BattleView`)를 서로 다른 클래스가 맡습니다.                                                                                      |
-| 개방-폐쇄       | 새 물체는 `Entity`를 상속해 `world.add()`하면 끝입니다. `World`가 능력(`isObstacle`, `isRaised`, `isOccluder`)을 보고 알맞은 곳에 등록하므로 기존 클래스를 고치지 않습니다. 새 행동은 상태 클래스, 새 조종은 `MoveSource`, 새 화면 느낌은 `SceneLook` 구현을 더합니다. 새 기술은 `Command`, 새 장면은 `StoryScene`, 새로 말을 걸 사람이나 조우는 `Hotspot`, 새 장(章)은 `Story` 구현을 더하고, `Battle`과 `StoryDirector`는 고치지 않습니다. |
-| 리스코프 치환   | `Entity`가 필요한 곳에는 어떤 하위 클래스든, `SpriteAnimator`가 필요한 곳에는 실제 스프라이트든 테스트용 가짜든 그대로 들어갑니다. 테스트가 이것을 확인합니다.                                                                                                                                                                                                                                                                               |
-| 인터페이스 분리 | 입력은 `AxisInput`, `ActionInput`, `InteractInput`, `PointerInput`, `ZoomInput`으로, 이야기 화면은 `DialogueScreen`, `BattleScreen`, `ResultScreen`, `PromptScreen`, `QuestScreen`으로, 화면 느낌은 `SpriteLook`, `BuildingLook`, `GroundLook`, `FrameLook`으로 나눠 쓰는 쪽이 필요한 것만 받습니다.                                                                                                                                         |
-| 의존성 역전     | `Character`는 `CollisionSpace`, `CharacterController`, `SpriteAnimator` 인터페이스에만 기대고, 실제 구현은 `GameFactory`가 생성자로 넣어 줍니다. 그래서 캐릭터 로직을 브라우저 없이 테스트할 수 있습니다. 이야기도 같습니다. `Chapter1Story`는 화면 약속과 `StoryKit`을 넘겨받고, 어떤 화면 구현을 쓸지는 `main.ts`만 정합니다.                                                                                                              |
+| 원칙            | 적용                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 단일 책임       | 저장은 글자 바꾸기(`SaveCodec`), 두는 곳(`SaveStore`), 둘을 잇기(`SaveSlot`)로 나눴고, 언제 저장할지는 이야기 쪽이 정합니다. `Game`은 박자, `World`는 등록과 진행, `CollisionMap`은 충돌, `OcclusionSystem`은 가림, `GameFactory`는 조립만 맡습니다. 불러오기(`SpriteFactory`, `ModelLibrary`)와 보여 주기(`SpriteView`, `Building`)도 나눴습니다. 전투는 규칙(`Battle`), 연출의 박자(`BattleScene`), 싸움터 꾸미기(`Arena`), 화면 표시(`BattleView`)를 서로 다른 클래스가 맡습니다. |
+| 개방-폐쇄       | 새 물체는 `Entity`를 상속해 `world.add()`하면 끝입니다. `World`가 능력(`isObstacle`, `isRaised`, `isOccluder`)을 보고 알맞은 곳에 등록하므로 기존 클래스를 고치지 않습니다. 새 행동은 상태 클래스, 새 조종은 `MoveSource`, 새 화면 느낌은 `SceneLook` 구현을 더합니다. 새 기술은 `Command`, 새 장면은 `StoryScene`, 새로 말을 걸 사람이나 조우는 `Hotspot`, 새 장(章)은 `Story` 구현을 더하고, `Battle`과 `StoryDirector`는 고치지 않습니다.                                         |
+| 리스코프 치환   | `Entity`가 필요한 곳에는 어떤 하위 클래스든, `SpriteAnimator`가 필요한 곳에는 실제 스프라이트든 테스트용 가짜든 그대로 들어갑니다. 테스트가 이것을 확인합니다.                                                                                                                                                                                                                                                                                                                       |
+| 인터페이스 분리 | 입력은 `AxisInput`, `ActionInput`, `InteractInput`, `PointerInput`, `ZoomInput`으로, 이야기 화면은 `DialogueScreen`, `BattleScreen`, `ResultScreen`, `PromptScreen`, `QuestScreen`으로, 화면 느낌은 `SpriteLook`, `BuildingLook`, `GroundLook`, `FrameLook`으로 나눠 쓰는 쪽이 필요한 것만 받습니다.                                                                                                                                                                                 |
+| 의존성 역전     | `Character`는 `CollisionSpace`, `CharacterController`, `SpriteAnimator` 인터페이스에만 기대고, 실제 구현은 `GameFactory`가 생성자로 넣어 줍니다. 그래서 캐릭터 로직을 브라우저 없이 테스트할 수 있습니다. 이야기도 같습니다. `Chapter1Story`는 화면 약속과 `StoryKit`을 넘겨받고, 어떤 화면 구현을 쓸지는 `main.ts`만 정합니다. `SaveSlot`은 `SaveStore` 약속에만 기대므로 브라우저 저장소 대신 메모리 저장소를 끼워 검사합니다.                                                     |
 
 ## 한 프레임의 흐름
 

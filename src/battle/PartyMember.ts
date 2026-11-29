@@ -21,6 +21,8 @@ export interface HeroSpec {
 
 /** 되돌릴 수 있도록 떠 둔 아군 한 사람의 상태. */
 export interface MemberState {
+  /** 누구의 상태인지. 저장을 불러올 때 일행 순서가 맞는지 본다. */
+  readonly id: string;
   readonly hp: number;
   readonly bp: number;
   readonly mp: number;
@@ -33,7 +35,16 @@ export interface MemberState {
   readonly spd: number;
   readonly level: number;
   readonly xp: number;
+  /** 무기 강화 단계(0~3). */
+  readonly weaponLevel: number;
+  /** 방어구 강화 단계(0~3). */
+  readonly armorLevel: number;
+  /** 중량형 무기를 들었는지. */
+  readonly heavy: boolean;
 }
+
+/** 강화할 수 있는 장비 자리. */
+export type GearSlot = 'weapon' | 'armor';
 
 /** 무기 강화 한 번에 오르는 공격력. */
 const WEAPON_STEP = 4;
@@ -110,6 +121,20 @@ export class PartyMember extends Combatant {
     return this.weaponLevelValue;
   }
 
+  get armorLevel(): number {
+    return this.armorLevelValue;
+  }
+
+  /** 중량형 무기를 들었는지. 공격력이 오르고 민첩이 내려간다. */
+  get heavyWeapon(): boolean {
+    return this.heavy;
+  }
+
+  /** 장비 자리의 강화 단계. */
+  gearLevel(slot: GearSlot): number {
+    return slot === 'weapon' ? this.weaponLevelValue : this.armorLevelValue;
+  }
+
   /** 무기 강화와 형태까지 더한 공격력. */
   get attackPower(): number {
     return this.atkValue + this.weaponLevelValue * WEAPON_STEP + (this.heavy ? HEAVY_ATK : 0);
@@ -149,6 +174,25 @@ export class PartyMember extends Combatant {
     }
   }
 
+  /**
+   * 장비 한 자리를 한 단계 올린다. 값을 치르는 일과 한도 확인은 대장간(Forge)이 맡는다.
+   * 방어구를 올리면 늘어난 한도만큼 배리어도 바로 채워진다.
+   */
+  upgrade(slot: GearSlot): void {
+    if (slot === 'weapon') {
+      this.weaponLevelValue += 1;
+      return;
+    }
+    const before = this.maxBp;
+    this.armorLevelValue += 1;
+    this.setVitals({ bp: Math.min(this.maxBp, this.bp + (this.maxBp - before)) });
+  }
+
+  /** 표준형과 중량형 무기를 바꿔 든다. */
+  switchWeapon(): void {
+    this.heavy = !this.heavy;
+  }
+
   /** 생명력, 배리어, 마력을 모두 채운다. */
   recover(): void {
     this.setVitals({ hp: this.maxHp, bp: this.maxBp });
@@ -157,6 +201,7 @@ export class PartyMember extends Combatant {
 
   save(): MemberState {
     return {
+      id: this.id,
       hp: this.hp,
       bp: this.bp,
       mp: this.mpValue,
@@ -169,18 +214,30 @@ export class PartyMember extends Combatant {
       spd: this.spdValue,
       level: this.levelValue,
       xp: this.xpValue,
+      weaponLevel: this.weaponLevelValue,
+      armorLevel: this.armorLevelValue,
+      heavy: this.heavy,
     };
   }
 
   load(state: MemberState): void {
     this.baseMaxBp = state.maxBp;
     this.maxMpValue = state.maxMp;
-    this.mpValue = state.mp;
     this.atkValue = state.atk;
     this.magValue = state.mag;
     this.spdValue = state.spd;
     this.levelValue = state.level;
     this.xpValue = state.xp;
-    this.setVitals({ maxHp: state.maxHp, def: state.def, hp: state.hp, bp: state.bp });
+    this.weaponLevelValue = state.weaponLevel;
+    this.armorLevelValue = state.armorLevel;
+    this.heavy = state.heavy;
+    this.mpValue = Math.min(state.mp, state.maxMp);
+    // 한도를 넘는 값은 한도로 깎는다(손으로 고친 저장 파일 대비).
+    this.setVitals({
+      maxHp: state.maxHp,
+      def: state.def,
+      hp: Math.min(state.hp, state.maxHp),
+      bp: Math.min(state.bp, this.maxBp),
+    });
   }
 }

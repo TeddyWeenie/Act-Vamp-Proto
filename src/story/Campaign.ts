@@ -75,6 +75,11 @@ export class Campaign {
     return true;
   }
 
+  /** 야영: 값 없이 모두의 생명력, 배리어, 마력을 채운다. 전투 밖에서만 부른다. */
+  rest(): void {
+    for (const member of this.party) member.recover();
+  }
+
   save(): CampaignState {
     return {
       stage: this.stageValue,
