@@ -19,6 +19,9 @@ export interface HeroSpec {
   readonly commands: readonly Command[];
 }
 
+/** 강화할 수 있는 장비 자리. */
+export type GearSlot = 'weapon' | 'armor';
+
 /** 되돌릴 수 있도록 떠 둔 아군 한 사람의 상태. */
 export interface MemberState {
   /** 누구의 상태인지. 저장을 불러올 때 일행 순서가 맞는지 본다. */
@@ -42,9 +45,6 @@ export interface MemberState {
   /** 중량형 무기를 들었는지. */
   readonly heavy: boolean;
 }
-
-/** 강화할 수 있는 장비 자리. */
-export type GearSlot = 'weapon' | 'armor';
 
 /** 무기 강화 한 번에 오르는 공격력. */
 const WEAPON_STEP = 4;
