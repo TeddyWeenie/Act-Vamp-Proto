@@ -137,7 +137,7 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
       cellAspect: 680 / CELL,
     },
     rightHurt: { url: lucienTop('right-hurt'), faces: 'right', ...wince, scale: 1, cellAspect: 640 / CELL },
-    leftRun: { url: lucienTop('left-run'), faces: 'left', ...sprint, scale: 0.946, cellAspect: 640 / CELL },
+    leftRun: { url: lucienTop('left-run'), faces: 'left', ...sprint, scale: 0.893, cellAspect: 640 / CELL },
     rightRun: { url: lucienTop('right-run'), faces: 'right', ...sprint, scale: 0.893, cellAspect: 640 / CELL },
   },
 };
