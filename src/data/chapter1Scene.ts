@@ -4,6 +4,8 @@ import type { PropSite } from '../game/entities/Prop';
 import type { Vec2 } from '../game/logic/view';
 import type { Pose } from '../game/states/characterStates';
 import {
+  BELLKEEPER,
+  BLOOD_WARDEN,
   EDDA_CARDINAL,
   RIFT_ECHO,
   SENTINEL,
@@ -111,6 +113,34 @@ export const SENTINELS: readonly ActorSpec<Pose>[] = [
     reach: 'close',
   },
 ];
+
+/**
+ * 동력로 핵심부의 보스전에 나오는 적. 첫 승리 뒤 동력로에 들어가면 봉인 안에서 깨어난다.
+ * 보스는 철퇴로 내려치는 근접형이라 아군 쪽으로 걸어 나와 때린다.
+ */
+export const CORE_GUARDS: readonly ActorSpec<Pose>[] = [
+  {
+    id: 'e0',
+    sheet: BELLKEEPER,
+    body: { speed: 3.6, radius: 0.85, height: BELLKEEPER.height },
+    start: { x: 11.0, z: -2.6 },
+    reach: 'close',
+  },
+  {
+    id: 'e1',
+    sheet: BLOOD_WARDEN,
+    body: { speed: 4.6, radius: 0.5, height: BLOOD_WARDEN.height },
+    start: { x: 9.2, z: -0.6 },
+    reach: 'close',
+  },
+];
+
+/** 동력로 앞에서 핵심부로 들어가는 자리. 첫 승리 뒤에만 열리고, 다가가서 E를 누르면 들어간다. */
+export const CORE_GATE: { readonly centre: Vec2; readonly radius: number; readonly prompt: string } = {
+  centre: { x: 11.4, z: -3.0 },
+  radius: 2.6,
+  prompt: '동력로 핵심부로 들어가기',
+};
 
 /** 적 무리에 이만큼 다가가면 싸움이 붙는다. */
 export const AMBUSH_RADIUS = 4.2;

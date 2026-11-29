@@ -79,13 +79,16 @@ export type CardinalClip =
   | 'leftAttack'
   | 'rightIdle'
   | 'rightWalk'
-  | 'rightAttack';
+  | 'rightAttack'
+  | 'rightHurt';
 
 const lucienTop = (file: string) => `/assets/sprites/lucien-top/${file}.png`;
 
 const walkLoop = { frames: 6, fps: 9, loop: true } as const;
 const thrust = { frames: 6, fps: 12, loop: false } as const;
 const breath = { frames: 4, fps: 4.5, loop: true } as const;
+/** 맞아서 움찔했다가 다시 서는 네 칸. 짧아야 다음 동작을 늦추지 않는다. */
+const wince = { frames: 4, fps: 10, loop: false } as const;
 
 /**
  * 탑뷰용 리시엔(종이 오리기 화풍). 어느 방향에서나 칼은 오른손에 든다. 그래서 어떤 그림도 뒤집지 않는다.
@@ -126,6 +129,7 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
       scale: 1,
       cellAspect: 680 / CELL,
     },
+    rightHurt: { url: lucienTop('right-hurt'), faces: 'right', ...wince, scale: 1, cellAspect: 640 / CELL },
   },
 };
 
@@ -167,6 +171,8 @@ function companionSheet(
       rightIdle: { url: file('right-idle'), faces: 'right', ...breath, scale: scale('rightIdle') },
       rightWalk: { url: file('right-walk'), faces: 'right', ...walkLoop, scale: scale('rightWalk') },
       rightAttack: attack(),
+      // 동료의 맞는 그림은 아직 없어 이 칸은 쓰이지 않는다(CardinalHero의 hasHurtArt가 false). 그림 표의 약속을 지키려 넣어 둔다.
+      rightHurt: { url: file('right-idle'), faces: 'right', ...wince, scale: scale('rightIdle') },
     },
   };
 }
@@ -219,6 +225,25 @@ export const SENTINEL: SpriteSheet<Pose> = foeSheet(
 
 /** 균열의 잔향. 다리 없이 떠다니는 유령이다. */
 export const RIFT_ECHO: SpriteSheet<Pose> = foeSheet('echo', 2.3, { walk: 0.97 }, 680 / CELL);
+
+/**
+ * 재의 종지기(보스). 금 간 청동 종을 머리에 쓴 거구로, 일행 누구보다 크다.
+ * 공격 그림은 철퇴를 머리 위로 든 칸이 가장 커서 몸이 작게 잘렸으므로 그만큼 키운다.
+ */
+export const BELLKEEPER: SpriteSheet<Pose> = foeSheet(
+  'bellkeeper',
+  3.9,
+  { walk: 1.01, attack: 1.18 },
+  768 / CELL,
+);
+
+/** 혈정석 파수기. 폭주한 파수기의 자매 기계로, 혈정석 결정이 돋아 있고 붉은 창날로 찌른다. */
+export const BLOOD_WARDEN: SpriteSheet<Pose> = foeSheet(
+  'warden',
+  3.0,
+  { walk: 1.015, attack: 1.08 },
+  768 / CELL,
+);
 
 /**
  * 대장장이 그레타. 화로 앞에 서 있기만 하므로 앞모습 하나로 서고(idle), 강화할 때 모루를 내리친다(attack).

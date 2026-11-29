@@ -4,7 +4,7 @@ import type { CharacterController } from '../control/controller';
 import { DiagonalFacing, type FacingRule } from '../logic/facing';
 import type { Facing } from '../logic/movement';
 import type { Vec2 } from '../logic/view';
-import type { Pose } from '../states/characterStates';
+import type { Stance } from '../states/characterStates';
 import { Character, type CharacterBody } from './Character';
 
 /**
@@ -22,7 +22,7 @@ export class Hero extends Character<HeroClip> {
     super(sprite, body, space, controller, start, facing);
   }
 
-  protected clipFor(pose: Pose, facing: Readonly<Facing>): HeroClip {
+  protected clipFor(pose: Stance, facing: Readonly<Facing>): HeroClip {
     if (pose === 'attack') return facing.back ? 'backAttack' : 'attack';
     if (pose === 'walk') return facing.back ? 'backWalk' : 'walk';
     return facing.back ? 'backIdle' : 'idle';

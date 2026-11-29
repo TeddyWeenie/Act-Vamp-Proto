@@ -175,4 +175,10 @@ export interface BattleEffects {
   burst(at: Readonly<Vec3>, kind: BurstKind, away: Readonly<Vec2>): void;
   /** from에서 to로 탄을 날린다. 닿으면 그 자리에서 룬이 터진다. */
   launch(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight;
+  /** 리시엔의 혈월 찌르기: at 뒤에 붉은 초승달이 떠오르고 붉은 베기 자국이 남는다. */
+  bloodMoon(at: Readonly<Vec3>): void;
+  /** from(맞은 자리)에서 to(리시엔)로 붉은 기운이 빨려 들어간다. 모두 닿으면 landed가 참이 된다. */
+  drain(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight;
+  /** 종지기의 철퇴가 땅을 내리친 자리(at, 발밑 높이)에서 잿빛 충격 고리가 퍼지고 불티가 튄다. */
+  toll(at: Readonly<Vec3>): void;
 }

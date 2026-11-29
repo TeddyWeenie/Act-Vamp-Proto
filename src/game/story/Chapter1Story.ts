@@ -1,29 +1,42 @@
 import {
+  AFTER_BOSS,
   ARCHIVIST_AFTER,
   BATTLE_OPENING,
   DEFEAT,
+  ENDING,
   FIRST_VICTORY,
   INTRO,
   QUESTS,
+  REACTOR_CORE,
   REACTOR_FIRST,
+  type Faction,
 } from '../../data/chapter1';
 import {
   AMBUSH_RADIUS,
   COMPANIONS,
+  CORE_GATE,
+  CORE_GUARDS,
   HERO_REACH,
   ORIN,
   QUEST_HINTS,
   REACTOR,
   SENTINELS,
 } from '../../data/chapter1Scene';
-import { ENCOUNTERS } from '../../data/encounters';
+import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
 import { HERO_SPECS, START_SUPPLIES } from '../../data/party';
 import { Campaign } from '../../story/Campaign';
 import { FieldArena } from '../battle/Arena';
 import type { Performer } from '../battle/BattleActor';
 import { BattleScene } from '../battle/BattleScene';
 import { ImpactDirector } from '../battle/Impact';
-import { CastStrike, CloseStrike, type Reach, type StrikeStyle } from '../battle/StrikeStyle';
+import {
+  BellSlam,
+  BloodMoonThrust,
+  CastStrike,
+  CloseStrike,
+  type Reach,
+  type StrikeStyle,
+} from '../battle/StrikeStyle';
 import type { Updatable } from '../capabilities';
 import { Escort } from '../control/Escort';
 import { ScriptedController } from '../control/ScriptedController';
@@ -63,10 +76,11 @@ export class Chapter1Story implements Story, ExploreListener {
   async stage(kit: StoryKit): Promise<Updatable> {
     const { world, hero, look, angle, space, art } = kit;
 
-    const [fixtures, companionArt, foeArt] = await Promise.all([
+    const [fixtures, companionArt, foeArt, guardArt] = await Promise.all([
       Promise.all([ORIN, REACTOR].map((fixture) => art.still(fixture.image, fixture.height))),
       Promise.all(COMPANIONS.map((spec) => art.create(spec.sheet, 'frontIdle'))),
       Promise.all(SENTINELS.map((spec) => art.create(spec.sheet, 'idle'))),
+      Promise.all(CORE_GUARDS.map((spec) => art.create(spec.sheet, 'idle'))),
     ]);
     [ORIN, REACTOR].forEach((fixture, i) => world.add(new Prop(fixtures[i]!, fixture.site, look)));
 
@@ -76,23 +90,30 @@ export class Chapter1Story implements Story, ExploreListener {
       far: new CastStrike(kit.effects),
     };
     // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
-    const enter = (body: Character<string>, lead: ScriptedController, reach: Reach): Performer => {
+    const enter = (body: Character<string>, lead: ScriptedController, style: StrikeStyle): Performer => {
       world.add(body);
       kit.sight.include(body);
-      return { body, lead, style: styles[reach] };
+      return { body, lead, style };
     };
     const facing = () => new CardinalFacing(angle.azimuth);
     const companions = COMPANIONS.map((spec, i) => {
       const lead = new ScriptedController();
       const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing());
-      return { ...enter(body, lead, spec.reach), id: spec.id, lag: spec.lag };
+      return { ...enter(body, lead, styles[spec.reach]), id: spec.id, lag: spec.lag };
     });
     const foes = SENTINELS.map((spec, i) => {
       const lead = new ScriptedController();
-      return enter(new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing()), lead, spec.reach);
+      const body = new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing());
+      return enter(body, lead, styles[spec.reach]);
     });
-    // 적은 첫 선택을 마친 뒤에 나타난다.
-    for (const foe of foes) foe.body.setVisible(false);
+    // 보스는 철퇴로 땅을 울리는 고유한 내려치기를 쓴다.
+    const guards = CORE_GUARDS.map((spec, i) => {
+      const lead = new ScriptedController();
+      const body = new StandIn(guardArt[i]!, spec.body, space, lead, spec.start, facing());
+      return enter(body, lead, i === 0 ? new BellSlam(kit.effects) : styles[spec.reach]);
+    });
+    // 적은 첫 선택을 마친 뒤에, 보스는 핵심부에 들어갈 때 나타난다.
+    for (const foe of [...foes, ...guards]) foe.body.setVisible(false);
     // 동료는 오린을 보고 서 있다.
     for (const companion of companions)
       companion.body.turnTo(this.toward(companion.body.position, ORIN.site));
@@ -107,18 +128,29 @@ export class Chapter1Story implements Story, ExploreListener {
     // 전투 수치의 순서(리시엔, 볼프, 에다)에 맞춰 몸을 짝짓는다.
     const allies = this.campaign.party.map((member): Performer =>
       member.id === HERO_SPECS[0]!.id
-        ? { body: hero, lead: kit.heroLead, style: styles[HERO_REACH] }
+        ? {
+            body: hero,
+            lead: kit.heroLead,
+            style: styles[HERO_REACH],
+            // 리시엔의 고유 기술(숫자 2): 혈월 찌르기.
+            skills: { skill: new BloodMoonThrust(kit.effects) },
+          }
         : companions.find((companion) => companion.id === member.id)!,
     );
 
     const impact = new ImpactDirector(kit.effects, kit.freeze, kit.lens);
     const { dialogue, result, battle } = this.screens;
-    const firstBattle = (): StoryScene =>
+    const fight = (
+      encounter: EncounterSpec,
+      cast: readonly Performer[],
+      opening: string,
+      won: () => StoryScene | null,
+    ): StoryScene =>
       new BattleScene(
         {
           campaign: this.campaign,
-          encounter: ENCOUNTERS.sentinels,
-          cast: { allies, foes },
+          encounter,
+          cast: { allies, foes: cast },
           ground: space,
           sight: kit.sight,
           shape: this.formation,
@@ -126,29 +158,69 @@ export class Chapter1Story implements Story, ExploreListener {
           impact,
           screen: battle,
           projector: kit.lens,
-          opening: BATTLE_OPENING[1],
+          opening,
         },
-        (won) =>
-          won
-            ? new ResultScene(result, {
-                title: FIRST_VICTORY.title,
-                heading: FIRST_VICTORY.heading,
-                body: FIRST_VICTORY.body,
-                note: FIRST_VICTORY.reward,
-                button: '계속',
-              })
-            : new ResultScene(
-                result,
-                {
-                  title: DEFEAT.title,
-                  heading: DEFEAT.heading,
-                  body: DEFEAT.body,
-                  note: DEFEAT.note,
-                  button: '다시 도전',
-                },
-                firstBattle,
-              ),
+        (victory) => {
+          if (!victory) {
+            return new ResultScene(
+              result,
+              {
+                title: DEFEAT.title,
+                heading: DEFEAT.heading,
+                body: DEFEAT.body,
+                note: DEFEAT.note,
+                button: '다시 도전',
+              },
+              () => fight(encounter, cast, opening, won),
+            );
+          }
+          // 이긴 뒤의 여정을 저장한다(전투 중에는 저장하지 않는다).
+          this.recorder.save(this.campaign);
+          return won();
+        },
       );
+
+    const firstBattle = (): StoryScene =>
+      fight(
+        ENCOUNTERS.sentinels,
+        foes,
+        BATTLE_OPENING[1],
+        () =>
+          new ResultScene(result, {
+            title: FIRST_VICTORY.title,
+            heading: FIRST_VICTORY.heading,
+            body: FIRST_VICTORY.body,
+            note: FIRST_VICTORY.reward,
+            button: '계속',
+          }),
+      );
+
+    /** 제1장의 끝. 결말 화면과 수첩은 다음 작업에서 따로 만들고, 지금은 고른 길에 맞는 맺음말을 보여 준다. */
+    const ending = (): StoryScene => {
+      const choice = (this.campaign.choice ?? 'human') as Faction;
+      return new ResultScene(result, {
+        title: ENDING.title,
+        heading: ENDING.heading,
+        body: `${ENDING.byChoice[choice]}\n${ENDING.common}`,
+        note: `${ENDING.reward}\n${ENDING.next}`,
+        button: '계속',
+      });
+    };
+
+    const bossBattle = (): StoryScene =>
+      fight(
+        ENCOUNTERS.bellkeeper,
+        guards,
+        BATTLE_OPENING[2],
+        () => new TalkScene(dialogue, AFTER_BOSS, ending),
+      );
+
+    /** 핵심부에 들어서면 봉인 안에서 종지기와 파수기가 깨어나고, 대화 뒤에 싸움이 붙는다. */
+    const enterCore = (): StoryScene => {
+      for (const guard of guards) guard.body.setVisible(true);
+      hero.turnTo(this.toward(hero.position, CORE_GUARDS[0]!.start));
+      return new TalkScene(dialogue, REACTOR_CORE, bossBattle);
+    };
 
     const talkToOrin = (): StoryScene => {
       hero.turnTo(this.toward(hero.position, ORIN.site));
@@ -157,6 +229,7 @@ export class Chapter1Story implements Story, ExploreListener {
       return new TalkScene(dialogue, INTRO, (choice) => {
         if (choice && this.campaign.choose(choice.id)) {
           for (const foe of foes) foe.body.setVisible(true);
+          this.recorder.save(this.campaign);
         }
         return null;
       });
@@ -170,6 +243,13 @@ export class Chapter1Story implements Story, ExploreListener {
         prompt: null,
         when: () => this.campaign.stage === 1,
         open: () => new TalkScene(dialogue, REACTOR_FIRST, firstBattle),
+      }),
+      new CircleSpot({
+        centre: CORE_GATE.centre,
+        radius: CORE_GATE.radius,
+        prompt: CORE_GATE.prompt,
+        when: () => this.campaign.stage === 2,
+        open: enterCore,
       }),
     ];
 

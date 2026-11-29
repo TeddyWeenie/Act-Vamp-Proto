@@ -3,7 +3,7 @@ import type { CharacterController } from '../control/controller';
 import type { FacingRule } from '../logic/facing';
 import type { Facing } from '../logic/movement';
 import type { Vec2 } from '../logic/view';
-import type { Pose } from '../states/characterStates';
+import type { Pose, Stance } from '../states/characterStates';
 import { Character, type CharacterBody } from './Character';
 
 /**
@@ -22,7 +22,7 @@ export class StandIn extends Character<Pose> {
     super(sprite, body, space, controller, start, facing);
   }
 
-  protected clipFor(pose: Pose, _facing: Readonly<Facing>): Pose {
-    return pose;
+  protected clipFor(stance: Stance, _facing: Readonly<Facing>): Pose {
+    return stance === 'hurt' ? 'idle' : stance;
   }
 }

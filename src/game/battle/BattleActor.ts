@@ -1,4 +1,5 @@
 import type { Combatant } from '../../battle/Combatant';
+import type { CommandId } from '../../battle/commands';
 import type { ClearanceMap } from '../capabilities';
 import { FollowRoute } from '../control/FollowRoute';
 import type { ScriptedController } from '../control/ScriptedController';
@@ -12,7 +13,10 @@ import type { StrikeStyle } from './StrikeStyle';
 export interface Performer {
   readonly body: Character<string>;
   readonly lead: ScriptedController;
+  /** 보통 공격하는 방식. */
   readonly style: StrikeStyle;
+  /** 명령마다 따로 보여 주는 고유 기술(리시엔의 혈월 찌르기). 없는 명령은 보통 방식으로 보여 준다. */
+  readonly skills?: Partial<Readonly<Record<CommandId, StrikeStyle>>>;
 }
 
 /** 자리에서 이보다 멀리 서 있으면 자리로 바로 옮긴다. */
@@ -52,7 +56,18 @@ export abstract class BattleActor {
     private readonly lead: ScriptedController,
     readonly style: StrikeStyle,
     private readonly ground: ClearanceMap,
+    private readonly skills: Partial<Readonly<Record<CommandId, StrikeStyle>>> = {},
   ) {}
+
+  /** 그 명령을 보여 줄 방식. 고유 기술이 없거나 명령 없이 때리면(적의 공격) 보통 방식이다. */
+  styleFor(command: CommandId | null): StrikeStyle {
+    return (command && this.skills[command]) ?? this.style;
+  }
+
+  /** 키. 대형이 나무나 건물에 가리는지 볼 때 가장 큰 사람의 키로 본다. */
+  get height(): number {
+    return this.body.height;
+  }
 
   get position(): Readonly<Vec2> {
     return this.body.position;
@@ -137,6 +152,7 @@ export abstract class BattleActor {
   flinch(away: Readonly<Vec2>, push: number, flash: number): void {
     this.body.recoil(away, push);
     this.body.flash(flash);
+    this.body.wince();
   }
 
   /** 자리에 닿았거나, 길이 막혀 더 못 가고 멈췄는지. */
