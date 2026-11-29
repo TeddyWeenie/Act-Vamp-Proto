@@ -1,5 +1,5 @@
 import type { Object3D } from 'three';
-import type { Footprint } from './logic/movement';
+import type { Bounds, Footprint } from './logic/movement';
 import type { Vec2, Vec3 } from './logic/view';
 
 /**
@@ -123,6 +123,20 @@ export interface StillImage {
 /** 3D 물체를 올려놓을 수 있는 무대. three의 Scene이 여기에 맞는다. */
 export interface Stage {
   add(object: Object3D): unknown;
+}
+
+/** 마을과 떨어져 있는 걸을 수 있는 구역을 가진 것(건물 안). */
+export interface WalkArea {
+  readonly walkArea: Bounds;
+}
+
+export function isWalkArea(value: object): value is WalkArea {
+  return 'walkArea' in value;
+}
+
+/** 카메라를 한 자리로 바로 옮기는 것. 문을 지나 다른 구역으로 갈 때 화면이 미끄러지지 않게 한다. */
+export interface CameraCut {
+  cutTo(point: Readonly<Vec2>): void;
 }
 
 export function isObstacle(value: object): value is Obstacle {

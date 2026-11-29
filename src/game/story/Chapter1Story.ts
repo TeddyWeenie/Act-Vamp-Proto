@@ -37,14 +37,16 @@ import { CardinalFacing } from '../logic/facing';
 import type { FormationShape } from '../logic/formation';
 import type { Vec2 } from '../logic/view';
 import { Sequence } from '../Sequence';
+import { ForgeWing } from './ForgeWing';
+import type { JourneyRecorder } from './ForgeScene';
 import { ResultScene } from './ResultScene';
 import { StoryDirector, type ExploreListener } from './StoryDirector';
 import { TalkScene } from './TalkScene';
-import { CircleSpot, type StoryScene } from './scene';
+import { CircleSpot, type Hotspot, type StoryScene } from './scene';
 import type { Story, StoryKit, StoryScreens } from './Story';
 
 /**
- * 제1장의 첫 전투까지: 오린과의 대화와 선택, 동력로 앞의 조우, 그 자리에서 벌어지는 전투, 결과 화면.
+ * 제1장: 오린과의 대화와 선택, 동력로 앞의 조우, 그 자리에서 벌어지는 전투, 결과 화면, 그리고 룬 대장간(ForgeWing).
  * 누가 어디에 서는지는 data/chapter1Scene.ts가, 대사는 data/chapter1.ts가 정하고,
  * 이 클래스는 그것들을 인물·자리·장면 객체로 엮기만 한다.
  */
@@ -55,6 +57,7 @@ export class Chapter1Story implements Story, ExploreListener {
   constructor(
     private readonly screens: StoryScreens,
     private readonly formation: FormationShape,
+    private readonly recorder: JourneyRecorder,
   ) {}
 
   async stage(kit: StoryKit): Promise<Updatable> {
@@ -159,7 +162,7 @@ export class Chapter1Story implements Story, ExploreListener {
       });
     };
 
-    const hotspots = [
+    const hotspots: Hotspot[] = [
       new CircleSpot({ centre: ORIN.site, radius: ORIN.talkRadius, prompt: ORIN.prompt, open: talkToOrin }),
       new CircleSpot({
         centre: this.centreOf(SENTINELS.map((spec) => spec.start)),
@@ -170,6 +173,9 @@ export class Chapter1Story implements Story, ExploreListener {
       }),
     ];
 
+    const forge = await new ForgeWing(this.campaign, this.screens, this.recorder, escort).stage(kit);
+    hotspots.push(...forge.hotspots);
+
     const director = new StoryDirector(
       { hero, control: kit.control, player: kit.player, scripted: kit.heroLead },
       hotspots,
@@ -177,7 +183,7 @@ export class Chapter1Story implements Story, ExploreListener {
       this.screens.prompt,
       this,
     );
-    return new Sequence([director, escort]);
+    return new Sequence([director, escort, forge.frame]);
   }
 
   /** 탐색으로 돌아올 때마다: 할 일 표시를 고치고, 동료가 합류한 뒤라면 다시 따라오게 한다. */

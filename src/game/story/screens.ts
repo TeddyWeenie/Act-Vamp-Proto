@@ -1,7 +1,7 @@
 import type { Battle } from '../../battle/Battle';
 import type { Combatant } from '../../battle/Combatant';
 import type { Enemy } from '../../battle/Enemy';
-import type { PartyMember } from '../../battle/PartyMember';
+import type { GearSlot, PartyMember } from '../../battle/PartyMember';
 import type { Supplies } from '../../battle/Supplies';
 import type { CommandId } from '../../battle/commands';
 import type { Conversation } from '../../story/Conversation';
@@ -78,4 +78,36 @@ export interface BattleScreen {
   /** 수치를 다시 읽어 막대를 고친다. */
   refresh(): void;
   close(): void;
+}
+
+/** 화면 전체를 덮는 검은 막. 문을 지나 다른 곳으로 옮겨 갈 때 쓴다. */
+export interface CurtainScreen {
+  /** 0이면 걷힘, 1이면 다 덮음. */
+  cover(amount: number): void;
+}
+
+/** 대장간 창구에서 본 장비 강화 한 번의 값. */
+export interface ForgeQuote {
+  readonly gold: number;
+  readonly shards: number;
+}
+
+/** 대장간 화면이 할 수 있는 일. 값 계산과 저장은 창구 뒤(ForgeCounter)가 맡고, 화면은 고르고 보여 주기만 한다. */
+export interface ForgeDesk {
+  readonly party: readonly PartyMember[];
+  readonly supplies: Supplies;
+  readonly maxLevel: number;
+  /** 한 단계 올리는 값. 이미 최대면 null. */
+  price(member: PartyMember, slot: GearSlot): ForgeQuote | null;
+  canUpgrade(member: PartyMember, slot: GearSlot): boolean;
+  /** 강화한다. 실패하면 까닭을 돌려준다. */
+  upgrade(member: PartyMember, slot: GearSlot): string | null;
+  switchWeapon(member: PartyMember): void;
+  /** 화로 곁에서 쉬어 모두 회복한다. */
+  rest(): void;
+}
+
+/** 대장간에서 장비를 고르고 강화하는 화면. 닫으면 onClose를 부른다. */
+export interface ForgeScreen {
+  open(desk: ForgeDesk, onClose: () => void): void;
 }

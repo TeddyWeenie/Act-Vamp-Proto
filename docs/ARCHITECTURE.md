@@ -20,12 +20,12 @@ src/
     Sequence.ts            여러 가지를 순서대로 진행시킨다(이야기 → 월드)
     capabilities.ts        객체끼리 주고받는 약속(작은 인터페이스들)
     input.ts               키보드와 포인터 입력
-    entities/              장면에 놓이는 것: Entity, Character, CardinalHero, StandIn, Building, Prop, Ground, BattleGround
+    entities/              장면에 놓이는 것: Entity, Character, CardinalHero, StandIn, Building, Prop, Ground, BattleGround, Room(건물 안의 방)
     states/                캐릭터의 행동 상태: 대기, 걷기, 공격
     control/               캐릭터를 조종하는 방법: 키보드, 클릭, 플레이어, 연출(Scripted), 갈아 끼우기(Switch), 따라 걷기(Trail, Escort)
     systems/               여러 객체에 걸친 규칙: 충돌 지도, 가림 검사, 카메라 초점
     staging/               카메라 구도와 그에 딸린 그림·배치의 묶음: Staging, QuarterStaging, TopStaging
-    story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story)
+    story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene, PassageScene, ForgeScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story), 대장간 조립(ForgeWing)
     battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena, StrikeStyle(공격 방식), ImpactDirector(타격감)
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
   render/                  화면 표현: 카메라, 스프라이트, 모델 보관소
@@ -34,7 +34,7 @@ src/
     InkLook.ts             비교용(?look=ink). 기본 화면에 건물 테두리 선만 더한다
     CartoonSceneLook.ts    카툰 화면. cartoon 모듈을 게임의 약속에 맞춰 잇는다
     cartoon/               카툰 렌더링 모듈(명암, 외곽선, 색 평탄화, 조명, 색 보정). 수치는 settings.ts
-  ui/                      HTML로 그리는 화면: 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내
+  ui/                      HTML로 그리는 화면: 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내, 대장간 화면, 문을 지날 때의 막
 tests/                     단위 테스트
 ```
 
@@ -177,6 +177,15 @@ BaseLook (추상)
 - 명령이 누구를 향하는지는 명령 자신이 압니다(`Command.aim`: 적 하나, 적 전체, 대상 없음). 적 하나를 향하는 명령이고 살아 있는 적이 여럿일 때만 대상 확인 단계가 생기고, 그때 적 둘레에 표적이 뜹니다. 새 명령을 더해도 화면 코드는 고치지 않습니다.
 - 전투 화면의 크기는 모두 화면 높이에 맞춘 em 단위라, 창 크기가 달라져도 캐릭터와 이름표의 비율이 같습니다.
 - 화면 아래를 비워 둘 필요가 없어져서 `FieldArena`는 대형을 화면 가운데에 크게 담습니다.
+
+## 건물 안(대장간)
+
+- 건물 안의 방(`Room`)은 마을에서 멀리 떨어진 곳(z −80 부근)에 같은 월드 안에 세웁니다. 인형의 집처럼 앞벽이 없어 카메라가 앞쪽 위에서 방 안을 내려다봅니다. 앞벽이 있으면 방 안의 캐릭터를 가립니다.
+- 방은 `WalkArea`를 알려 주고, 월드가 그것을 충돌 지도(`CollisionMap.addArea`)에 따로 떨어진 구역으로 등록합니다. 걸을 때는 지금 선 구역 밖으로 나가지 못하므로 방과 마을 사이를 걸어서 오가는 일은 없습니다.
+- 문을 지날 때는 `PassageScene`이 화면을 검게 덮고, 다 덮인 순간에 주인공을 옮기고(`placeAt`), 일행을 다시 세우고(`Escort.regroup`), 카메라를 바로 옮긴 뒤(`CameraCut.cutTo`) 다시 걷습니다. 방 안에서는 카메라가 방 한가운데에 머뭅니다(`CameraFocus.hold`).
+- `ForgeWing`이 방, 소품, 대장장이, 문 두 곳, 대장장이 자리를 무대에 올립니다. 대장장이에게 말을 걸면 인사(`TalkScene`) 뒤에 강화 화면(`ForgeScene`)이 열리고, 화면을 닫으면 여정을 저장합니다(`JourneyRecorder`, 실제로는 `SaveSlot`).
+- 강화 화면(`ForgeView`)은 `ForgeDesk` 약속만 압니다. 값 계산은 `Forge`, 물자와 일행은 `Campaign`이 맡고, 둘을 잇는 것은 `ForgeCounter`입니다. 강화가 되면 `Workshop.hammer()`로 대장장이(`Smithy`)가 모루를 내리칩니다.
+- 배치(방 크기, 소품 자리, 문 자리, 들어온 뒤 서는 자리)는 `data/forgeScene.ts`, 마을 쪽 건물 자리는 `data/town.ts`의 `FORGE_SITE`에 있습니다. 문 앞 계단 높이는 `?debug`로 발 높이를 재어 잡았습니다.
 
 ## 성능을 위해 지키는 것
 

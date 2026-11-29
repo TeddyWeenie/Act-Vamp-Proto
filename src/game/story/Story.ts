@@ -3,6 +3,7 @@ import type { World } from '../World';
 import type { CloseUpLens } from '../battle/Arena';
 import type {
   BattleEffects,
+  CameraCut,
   ClearanceMap,
   OcclusionWatch,
   ScreenProjector,
@@ -16,11 +17,20 @@ import type { ScriptedController } from '../control/ScriptedController';
 import type { SwitchController } from '../control/SwitchController';
 import type { CharacterController } from '../control/controller';
 import type { Character } from '../entities/Character';
+import type { RoomSource } from '../entities/RoomFactory';
 import type { InteractInput } from '../input';
 import type { SpriteSource, StillSource } from '../staging/Staging';
 import type { ViewAngle } from '../logic/view';
 import type { CameraFocus } from '../systems/CameraFocus';
-import type { BattleScreen, DialogueScreen, PromptScreen, QuestScreen, ResultScreen } from './screens';
+import type {
+  BattleScreen,
+  CurtainScreen,
+  DialogueScreen,
+  ForgeScreen,
+  PromptScreen,
+  QuestScreen,
+  ResultScreen,
+} from './screens';
 
 /** 이야기가 플레이어에게 보여 주는 화면들. */
 export interface StoryScreens {
@@ -29,6 +39,9 @@ export interface StoryScreens {
   readonly prompt: PromptScreen;
   readonly quest: QuestScreen;
   readonly battle: BattleScreen;
+  /** 문을 지날 때 화면을 덮는 막. */
+  readonly curtain: CurtainScreen;
+  readonly forge: ForgeScreen;
 }
 
 /** 이야기를 무대에 올리는 데 필요한, 게임이 이미 만들어 둔 것들. */
@@ -43,7 +56,7 @@ export interface StoryKit {
   /** 건물이나 나무에 가려지면 그것을 옅게 해 줄 대상을 등록하는 곳. */
   readonly sight: OcclusionWatch & SightMap;
   readonly focus: CameraFocus;
-  readonly lens: CloseUpLens & ScreenProjector & ScreenShaker;
+  readonly lens: CloseUpLens & ScreenProjector & ScreenShaker & CameraCut;
   /** 맞는 순간 세상을 잠깐 멈추는 것(히트 스톱). */
   readonly freeze: TimeFreeze;
   /** 전투의 시각 효과(타격 조각, 룬 탄)를 띄우는 것. */
@@ -52,6 +65,8 @@ export interface StoryKit {
   readonly look: SpriteLook & Pick<BuildingLook, 'groundShadow' | 'fadeRate'>;
   /** 인물의 동작 그림과 세워 놓을 그림을 불러오는 곳. */
   readonly art: SpriteSource & StillSource;
+  /** 건물 안의 방을 세워 주는 곳. */
+  readonly rooms: RoomSource;
   readonly angle: ViewAngle;
   /** 보통 때 화면 세로에 들어오는 월드 길이. */
   readonly viewHeight: number;

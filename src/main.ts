@@ -7,8 +7,14 @@ import { TOWN_TOP_PROPS } from './data/town';
 import { DEFAULT_FORMATION } from './game/logic/formation';
 import { Chapter1Story } from './game/story/Chapter1Story';
 import type { Story } from './game/story/Story';
+import { SAVE_LIMITS } from './data/save';
+import { SaveCodec } from './progress/SaveCodec';
+import { SaveSlot } from './progress/SaveSlot';
+import { defaultSaveStore } from './progress/SaveStore';
 import { BattleView } from './ui/BattleView';
+import { CurtainView } from './ui/CurtainView';
 import { DialogueView } from './ui/DialogueView';
+import { ForgeView } from './ui/ForgeView';
 import { PromptView } from './ui/PromptView';
 import { QuestView } from './ui/QuestView';
 import { ResultView } from './ui/ResultView';
@@ -64,9 +70,13 @@ function createStory(parent: HTMLElement): Story {
       dialogue: new DialogueView(parent),
       battle: new BattleView(parent),
       result: new ResultView(parent),
+      forge: new ForgeView(parent),
+      // 막은 다른 화면보다 나중에 붙여서 맨 위에 덮이게 한다.
+      curtain: new CurtainView(parent),
     },
     // 전투 대형은 아군이 왼쪽, 적이 오른쪽에 선다(2026-11-28 확정).
     DEFAULT_FORMATION,
+    new SaveSlot(new SaveCodec(SAVE_LIMITS), defaultSaveStore()),
   );
 }
 

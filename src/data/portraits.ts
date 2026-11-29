@@ -4,6 +4,7 @@ const PORTRAITS: readonly (readonly [string, string])[] = [
   ['볼프', '/assets/portraits/wolf.png'],
   ['에다', '/assets/portraits/eda.png'],
   ['기록관 오린', '/assets/portraits/orin.png'],
+  ['대장장이 그레타', '/assets/portraits/greta.webp'],
 ];
 
 export function portraitFor(speaker: string): string | null {

@@ -219,3 +219,23 @@ export const SENTINEL: SpriteSheet<Pose> = foeSheet(
 
 /** 균열의 잔향. 다리 없이 떠다니는 유령이다. */
 export const RIFT_ECHO: SpriteSheet<Pose> = foeSheet('echo', 2.3, { walk: 0.97 }, 680 / CELL);
+
+/**
+ * 대장장이 그레타. 화로 앞에 서 있기만 하므로 앞모습 하나로 서고(idle), 강화할 때 모루를 내리친다(attack).
+ * 걷지 않지만 그림 표의 약속을 지키려 걷기 칸에는 서 있는 그림을 넣는다.
+ */
+export const SMITH: SpriteSheet<Pose> = {
+  height: 2.5,
+  clips: {
+    idle: { url: '/assets/sprites/smith/idle.webp', faces: 'center', ...breath, scale: 1 },
+    walk: { url: '/assets/sprites/smith/walk.webp', faces: 'center', ...breath, scale: 1 },
+    attack: {
+      url: '/assets/sprites/smith/attack.webp',
+      faces: 'center',
+      frames: 6,
+      fps: 9,
+      loop: false,
+      scale: 1.06,
+    },
+  },
+};

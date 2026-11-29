@@ -1,5 +1,11 @@
 import { OrthographicCamera, Plane, Raycaster, Vector2, Vector3, type Camera } from 'three';
-import type { GroundPicker, ScreenPoint, ScreenProjector, ScreenShaker } from '../game/capabilities';
+import type {
+  CameraCut,
+  GroundPicker,
+  ScreenPoint,
+  ScreenProjector,
+  ScreenShaker,
+} from '../game/capabilities';
 import { VIEW, towardCamera, type Vec2, type Vec3, type ViewAngle } from '../game/logic/view';
 
 const DISTANCE = 60;
@@ -12,7 +18,7 @@ const SHAKE_REACH = 0.22;
 const SHAKE_DECAY = 2.4;
 
 /** 정해진 각도로 내려다보는 고정 시점 카메라. 각도는 처음에 받은 그대로이고 대상만 따라간다. */
-export class QuarterCamera implements GroundPicker, ScreenProjector, ScreenShaker {
+export class QuarterCamera implements GroundPicker, ScreenProjector, ScreenShaker, CameraCut {
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private readonly target = new Vector3();
   private readonly offset: Vector3;
@@ -71,6 +77,11 @@ export class QuarterCamera implements GroundPicker, ScreenProjector, ScreenShake
 
   shake(strength: number): void {
     this.trauma = Math.min(1, this.trauma + strength);
+  }
+
+  /** 그 자리로 바로 옮긴다(장면 전환). */
+  cutTo(point: Readonly<Vec2>): void {
+    this.follow(point, 0, true);
   }
 
   /** 대상 위치로 부드럽게 따라간다. snap이면 바로 옮긴다. */

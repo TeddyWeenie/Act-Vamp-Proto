@@ -876,3 +876,155 @@ body.in-battle::after {
     font-size: 15px;
   }
 }
+
+/* ---------- 장면 전환 ---------- */
+.curtain {
+  position: absolute;
+  inset: 0;
+  background: #0b0810;
+  pointer-events: auto;
+}
+
+/* ---------- 대장간 ---------- */
+.forge {
+  display: grid;
+  place-items: center;
+  background: rgba(12, 8, 18, 0.35);
+}
+.forge-card {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 20px 22px 16px;
+  display: grid;
+  gap: 14px;
+}
+.forge-kicker {
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.forge-title {
+  margin: 2px 0 0;
+  font-size: 22px;
+}
+.forge-tabs {
+  display: flex;
+  gap: 8px;
+}
+.forge-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(239, 230, 214, 0.25);
+  border-radius: 8px;
+  background: rgba(239, 230, 214, 0.05);
+}
+.forge-tab small {
+  margin-left: auto;
+  opacity: 0.7;
+}
+.forge-tab.chosen {
+  border-color: var(--gold);
+  background: rgba(201, 166, 107, 0.18);
+}
+.forge-sheet {
+  display: grid;
+  gap: 8px;
+}
+.forge-stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.forge-stat {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(239, 230, 214, 0.06);
+  font-size: 13px;
+}
+.forge-stat small {
+  color: var(--gold);
+  font-size: 11px;
+}
+.forge-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(239, 230, 214, 0.15);
+  border-radius: 8px;
+}
+.forge-item {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.forge-item strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.forge-item small {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.forge-level {
+  color: var(--gold);
+}
+.forge-action {
+  min-width: 150px;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  background: rgba(201, 166, 107, 0.16);
+  text-align: center;
+}
+.forge-action small {
+  font-size: 11px;
+  opacity: 0.85;
+}
+.forge-action:disabled {
+  border-color: rgba(239, 230, 214, 0.2);
+  background: transparent;
+  opacity: 0.5;
+  cursor: default;
+}
+.forge-message {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--gold);
+  font-size: 14px;
+}
+.forge-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.forge-purse {
+  flex: 1;
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.forge-rest,
+.forge-close {
+  padding: 8px 12px;
+  border: 1px solid rgba(239, 230, 214, 0.3);
+  border-radius: 8px;
+  background: rgba(239, 230, 214, 0.06);
+}
+@media (max-width: 560px) {
+  .forge-stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .forge-foot {
+    flex-wrap: wrap;
+  }
+}
