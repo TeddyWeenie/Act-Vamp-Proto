@@ -136,10 +136,17 @@ export const CORE_GUARDS: readonly ActorSpec<Pose>[] = [
 ];
 
 /** 동력로 앞에서 핵심부로 들어가는 자리. 첫 승리 뒤에만 열리고, 다가가서 E를 누르면 들어간다. */
-export const CORE_GATE: { readonly centre: Vec2; readonly radius: number; readonly prompt: string } = {
+export const CORE_GATE: {
+  readonly centre: Vec2;
+  readonly radius: number;
+  readonly prompt: string;
+  readonly replayPrompt: string;
+} = {
   centre: { x: 11.4, z: -3.0 },
   radius: 2.6,
   prompt: '동력로 핵심부로 들어가기',
+  /** 보스를 쓰러뜨린 뒤 같은 자리에서 결말을 다시 볼 때의 안내. */
+  replayPrompt: '결말 다시 보기',
 };
 
 /** 적 무리에 이만큼 다가가면 싸움이 붙는다. */
@@ -149,6 +156,6 @@ export const AMBUSH_RADIUS = 4.2;
 export const QUEST_HINTS: readonly string[] = [
   '오린은 광장 서쪽에 서 있습니다.',
   '동력로는 광장 동쪽 끝에 있습니다.',
-  '룬 대장간은 광장 북쪽, 모루 간판이 걸린 집입니다. 지금 만든 분량은 여기까지이고, 다음은 핵심부 전투입니다.',
-  '',
+  '룬 대장간은 광장 북쪽, 모루 간판이 걸린 집입니다. 핵심부 입구는 동력로 바로 옆입니다.',
+  '동력로 옆 핵심부 입구에서 결말을 다시 볼 수 있습니다. J를 누르면 여행 수첩이 펴집니다.',
 ];

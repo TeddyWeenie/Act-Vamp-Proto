@@ -1028,3 +1028,216 @@ body.in-battle::after {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- 결말 ---------- */
+.ending {
+  display: grid;
+  place-items: center;
+  background: rgba(12, 8, 18, 0.72);
+}
+.ending-card {
+  width: min(880px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+}
+.ending-figure {
+  margin: 0;
+  min-height: 100%;
+  background: #0b0810;
+  border-radius: 10px 0 0 10px;
+  overflow: hidden;
+}
+.ending-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ending-text {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 24px 26px 20px;
+}
+.ending-chapter {
+  color: var(--gold);
+  letter-spacing: 0.18em;
+  font-size: 12px;
+}
+.ending-eyebrow {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.8;
+}
+.ending-heading {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 600;
+}
+.ending-body {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.75;
+  font-size: 15px;
+}
+.ending-reward,
+.ending-next {
+  margin: 0;
+  font-size: 13px;
+  color: var(--gold);
+}
+.ending-reward {
+  padding-top: 10px;
+  border-top: 1px solid rgba(201, 166, 107, 0.3);
+}
+.ending-actions,
+.title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ending-button,
+.title-button {
+  padding: 8px 16px;
+  border: 1px solid rgba(239, 230, 214, 0.35);
+  border-radius: 999px;
+  background: rgba(239, 230, 214, 0.06);
+  font-size: 14px;
+}
+.ending-button.primary,
+.title-button.primary {
+  border-color: var(--gold);
+  background: rgba(201, 166, 107, 0.2);
+}
+.ending-button.quiet,
+.title-button.quiet {
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.75;
+}
+.ending-button.armed,
+.title-button.armed {
+  border-color: #d0574f;
+  color: #f1b5ae;
+  opacity: 1;
+}
+@media (max-width: 720px) {
+  .ending-card {
+    grid-template-columns: 1fr;
+  }
+  .ending-figure {
+    border-radius: 10px 10px 0 0;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* ---------- 여행 수첩 ---------- */
+.journal {
+  display: grid;
+  place-items: center;
+  background: rgba(12, 8, 18, 0.45);
+}
+.journal-card {
+  width: min(620px, calc(100% - 32px));
+  height: min(560px, calc(100% - 32px));
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 12px;
+  padding: 18px 20px;
+}
+.journal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.journal-title {
+  margin: 0;
+  font-size: 21px;
+}
+.journal-close {
+  border: none;
+  background: transparent;
+  opacity: 0.8;
+}
+.journal-tabs {
+  display: flex;
+  gap: 8px;
+}
+.journal-tab {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid rgba(239, 230, 214, 0.25);
+  border-radius: 8px;
+  background: rgba(239, 230, 214, 0.05);
+}
+.journal-tab.chosen {
+  border-color: var(--gold);
+  background: rgba(201, 166, 107, 0.18);
+}
+.journal-sheet {
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding-right: 4px;
+}
+.journal-entry {
+  padding: 10px 12px;
+  border: 1px solid rgba(239, 230, 214, 0.12);
+  border-radius: 8px;
+  background: rgba(239, 230, 214, 0.04);
+}
+.journal-sub {
+  color: var(--gold);
+  font-size: 12px;
+}
+.journal-entry-title {
+  margin: 2px 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.journal-body {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+/* ---------- 이어하기 ---------- */
+.title-screen {
+  display: grid;
+  place-items: center;
+  background: rgba(12, 8, 18, 0.7);
+}
+.title-card {
+  width: min(440px, calc(100% - 32px));
+  padding: 28px 30px 22px;
+  text-align: center;
+  display: grid;
+  gap: 8px;
+}
+.title-kicker {
+  color: var(--gold);
+  letter-spacing: 0.2em;
+  font-size: 12px;
+}
+.title-heading {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 600;
+}
+.title-summary,
+.title-saved {
+  margin: 0;
+  font-size: 14px;
+}
+.title-saved {
+  opacity: 0.7;
+  font-size: 13px;
+}
+.title-actions {
+  justify-content: center;
+}

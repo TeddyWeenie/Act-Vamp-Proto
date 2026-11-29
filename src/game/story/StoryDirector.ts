@@ -3,7 +3,7 @@ import type { CharacterController } from '../control/controller';
 import type { SwitchController } from '../control/SwitchController';
 import type { InteractInput } from '../input';
 import type { Vec2 } from '../logic/view';
-import type { Hotspot, StoryScene } from './scene';
+import type { Hotspot, Shortcut, StoryScene } from './scene';
 import type { PromptScreen } from './screens';
 
 /** 주인공의 조종을 플레이어와 연출 사이에서 넘겨주는 데 필요한 것. */
@@ -33,8 +33,14 @@ export class StoryDirector implements Updatable {
     private readonly input: InteractInput,
     private readonly prompt: PromptScreen,
     private readonly listener: ExploreListener,
+    private readonly shortcuts: readonly Shortcut[] = [],
   ) {
     this.listener.exploring();
+  }
+
+  /** 탐색 중이 아니어도 바로 장면을 연다(처음의 이어하기 화면처럼). 이미 도는 장면은 버린다. */
+  open(scene: StoryScene): void {
+    this.play(scene);
   }
 
   /** 지금 장면이 도는 중인지. */
@@ -44,9 +50,14 @@ export class StoryDirector implements Updatable {
 
   update(dt: number): void {
     const pressed = this.input.takeInteract();
+    const shortcut = this.shortcuts.filter((candidate) => candidate.taken())[0];
     if (this.scene) {
       this.scene.update(dt);
       if (this.scene.finished) this.play(this.scene.next());
+      return;
+    }
+    if (shortcut) {
+      this.play(shortcut.open());
       return;
     }
     const spot = this.hotspots.find((candidate) => candidate.inReach(this.reins.hero.position));

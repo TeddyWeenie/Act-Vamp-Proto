@@ -111,3 +111,59 @@ export interface ForgeDesk {
 export interface ForgeScreen {
   open(desk: ForgeDesk, onClose: () => void): void;
 }
+
+/** 장 하나를 마쳤을 때 보여 주는 결말. 고른 길에 따라 그림과 첫 문장이 다르다. */
+export interface EndingContent {
+  /** 맨 위 작은 글씨(예: 제1장 · 재의 종소리). */
+  readonly chapter: string;
+  readonly eyebrow: string;
+  readonly heading: string;
+  /** 결말 그림 주소. */
+  readonly image: string;
+  /** 그림 설명(화면 읽기 프로그램용). */
+  readonly caption: string;
+  readonly body: string;
+  readonly reward: string;
+  readonly next: string;
+}
+
+/** 결말 화면에서 고를 수 있는 것: 마을로 돌아가기, 수첩 보기, 처음부터 다시. */
+export type EndingPick = 'explore' | 'journal' | 'restart';
+
+export interface EndingScreen {
+  present(content: EndingContent, onPick: (pick: EndingPick) => void): void;
+}
+
+/** 수첩 한 쪽의 글 묶음. */
+export interface JournalEntry {
+  readonly title: string;
+  readonly sub?: string;
+  readonly body: string;
+}
+
+/** 수첩의 한 쪽(탭). */
+export interface JournalPage {
+  readonly id: string;
+  readonly label: string;
+  readonly entries: readonly JournalEntry[];
+}
+
+/** 여행 수첩. 쪽을 넘겨 보다가 닫으면 onClose를 부른다. */
+export interface JournalScreen {
+  open(pages: readonly JournalPage[], onClose: () => void): void;
+}
+
+/** 이어하기 화면에 적는 저장 요약. */
+export interface TitleContent {
+  readonly heading: string;
+  readonly summary: string;
+  /** 저장한 때를 사람이 읽기 쉽게 쓴 것. */
+  readonly savedAt: string;
+}
+
+export type TitlePick = 'continue' | 'new';
+
+/** 저장한 여정을 이어 할지, 처음부터 할지 고르는 화면. */
+export interface TitleScreen {
+  present(content: TitleContent, onPick: (pick: TitlePick) => void): void;
+}

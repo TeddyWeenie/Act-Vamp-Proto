@@ -14,10 +14,13 @@ import { defaultSaveStore } from './progress/SaveStore';
 import { BattleView } from './ui/BattleView';
 import { CurtainView } from './ui/CurtainView';
 import { DialogueView } from './ui/DialogueView';
+import { EndingView } from './ui/EndingView';
 import { ForgeView } from './ui/ForgeView';
+import { JournalView } from './ui/JournalView';
 import { PromptView } from './ui/PromptView';
 import { QuestView } from './ui/QuestView';
 import { ResultView } from './ui/ResultView';
+import { TitleView } from './ui/TitleView';
 import { AtmosphereLook } from './render/AtmosphereLook';
 import { CartoonSceneLook } from './render/CartoonSceneLook';
 import { FlatLook } from './render/FlatLook';
@@ -71,12 +74,17 @@ function createStory(parent: HTMLElement): Story {
       battle: new BattleView(parent),
       result: new ResultView(parent),
       forge: new ForgeView(parent),
+      ending: new EndingView(parent),
+      journal: new JournalView(parent),
+      title: new TitleView(parent),
       // 막은 다른 화면보다 나중에 붙여서 맨 위에 덮이게 한다.
       curtain: new CurtainView(parent),
     },
     // 전투 대형은 아군이 왼쪽, 적이 오른쪽에 선다(2026-11-28 확정).
     DEFAULT_FORMATION,
     new SaveSlot(new SaveCodec(SAVE_LIMITS), defaultSaveStore()),
+    // 새로운 여정: 저장을 지운 뒤 처음 화면부터 다시 불러온다.
+    () => location.reload(),
   );
 }
 

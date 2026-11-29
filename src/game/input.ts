@@ -13,6 +13,11 @@ export interface InteractInput {
   takeInteract(): boolean;
 }
 
+/** 한 번 읽으면 비워지는 "수첩 펴기" 입력. */
+export interface JournalInput {
+  takeJournal(): boolean;
+}
+
 export interface PointerClick {
   readonly ndcX: number;
   readonly ndcY: number;
@@ -32,11 +37,14 @@ export interface ZoomInput {
  * 브라우저의 키보드와 포인터 이벤트를 모아 게임이 읽기 쉬운 값으로 바꾼다.
  * 쓰는 쪽은 위의 작은 인터페이스 가운데 필요한 것만 받는다.
  */
-export class DomInput implements AxisInput, ActionInput, InteractInput, PointerInput, ZoomInput {
+export class DomInput
+  implements AxisInput, ActionInput, InteractInput, JournalInput, PointerInput, ZoomInput
+{
   private readonly keys = new Set<string>();
   private readonly axisValue = { x: 0, y: 0 };
   private attackQueued = false;
   private interactQueued = false;
+  private journalQueued = false;
   private pointerTarget: PointerClick | null = null;
   private wheel = 0;
 
@@ -71,6 +79,12 @@ export class DomInput implements AxisInput, ActionInput, InteractInput, PointerI
     return queued;
   }
 
+  takeJournal(): boolean {
+    const queued = this.journalQueued;
+    this.journalQueued = false;
+    return queued;
+  }
+
   takePointer(): PointerClick | null {
     const target = this.pointerTarget;
     this.pointerTarget = null;
@@ -98,6 +112,7 @@ export class DomInput implements AxisInput, ActionInput, InteractInput, PointerI
       return;
     }
     if ((event.code === 'KeyE' || event.code === 'Enter') && !event.repeat) this.interactQueued = true;
+    if (event.code === 'KeyJ' && !event.repeat) this.journalQueued = true;
     if (event.code.startsWith('Arrow')) event.preventDefault();
     this.keys.add(event.code);
   };

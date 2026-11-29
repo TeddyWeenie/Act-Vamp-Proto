@@ -6,6 +6,7 @@ import {
   ENDING,
   FIRST_VICTORY,
   INTRO,
+  LORE,
   QUESTS,
   REACTOR_CORE,
   REACTOR_FIRST,
@@ -23,8 +24,10 @@ import {
   SENTINELS,
 } from '../../data/chapter1Scene';
 import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
+import { CHRONICLE, ENDING_ART, GUIDE, PEOPLE } from '../../data/journal';
 import { HERO_SPECS, START_SUPPLIES } from '../../data/party';
 import { Campaign } from '../../story/Campaign';
+import { Chronicle } from '../../story/Chronicle';
 import { FieldArena } from '../battle/Arena';
 import type { Performer } from '../battle/BattleActor';
 import { BattleScene } from '../battle/BattleScene';
@@ -50,12 +53,17 @@ import { CardinalFacing } from '../logic/facing';
 import type { FormationShape } from '../logic/formation';
 import type { Vec2 } from '../logic/view';
 import { Sequence } from '../Sequence';
+import { EndingScene } from './EndingScene';
 import { ForgeWing } from './ForgeWing';
-import type { JourneyRecorder } from './ForgeScene';
+import { JournalBook } from './JournalBook';
+import { JournalScene } from './JournalScene';
+import type { JourneyArchive } from './journey';
 import { ResultScene } from './ResultScene';
 import { StoryDirector, type ExploreListener } from './StoryDirector';
 import { TalkScene } from './TalkScene';
+import { TitleScene } from './TitleScene';
 import { CircleSpot, type Hotspot, type StoryScene } from './scene';
+import type { QuestContent, TitleContent } from './screens';
 import type { Story, StoryKit, StoryScreens } from './Story';
 
 /**
@@ -66,11 +74,18 @@ import type { Story, StoryKit, StoryScreens } from './Story';
 export class Chapter1Story implements Story, ExploreListener {
   private readonly campaign = new Campaign(HERO_SPECS, START_SUPPLIES);
   private escort: Escort | null = null;
+  private readonly book = new JournalBook(this.campaign, new Chronicle(CHRONICLE), () => this.quest(), {
+    people: PEOPLE,
+    world: LORE,
+    guide: GUIDE,
+  });
 
   constructor(
     private readonly screens: StoryScreens,
     private readonly formation: FormationShape,
-    private readonly recorder: JourneyRecorder,
+    private readonly recorder: JourneyArchive,
+    /** 저장을 지운 뒤 새 여정을 여는 방법(브라우저에서는 다시 불러오기). */
+    private readonly restart: () => void,
   ) {}
 
   async stage(kit: StoryKit): Promise<Updatable> {
@@ -195,16 +210,30 @@ export class Chapter1Story implements Story, ExploreListener {
           }),
       );
 
-    /** 제1장의 끝. 결말 화면과 수첩은 다음 작업에서 따로 만들고, 지금은 고른 길에 맞는 맺음말을 보여 준다. */
+    /** 제1장의 끝. 고른 길에 맞는 그림과 첫 문장을 보여 주고, 마을로 돌아가거나 수첩을 보거나 처음부터 다시 할 수 있다. */
     const ending = (): StoryScene => {
       const choice = (this.campaign.choice ?? 'human') as Faction;
-      return new ResultScene(result, {
-        title: ENDING.title,
-        heading: ENDING.heading,
-        body: `${ENDING.byChoice[choice]}\n${ENDING.common}`,
-        note: `${ENDING.reward}\n${ENDING.next}`,
-        button: '계속',
-      });
+      const art = ENDING_ART[choice];
+      return new EndingScene(
+        this.screens.ending,
+        {
+          chapter: ENDING.title,
+          eyebrow: ENDING.eyebrow,
+          heading: ENDING.heading,
+          image: art.image,
+          caption: art.caption,
+          body: `${ENDING.byChoice[choice]}\n${ENDING.common}`,
+          reward: ENDING.reward,
+          next: ENDING.next,
+        },
+        {
+          journal: (back) => this.journal(back),
+          restart: () => {
+            this.recorder.clear();
+            this.restart();
+          },
+        },
+      );
     };
 
     const bossBattle = (): StoryScene =>
@@ -251,6 +280,13 @@ export class Chapter1Story implements Story, ExploreListener {
         when: () => this.campaign.stage === 2,
         open: enterCore,
       }),
+      new CircleSpot({
+        centre: CORE_GATE.centre,
+        radius: CORE_GATE.radius,
+        prompt: CORE_GATE.replayPrompt,
+        when: () => this.campaign.stage === 3,
+        open: ending,
+      }),
     ];
 
     const forge = await new ForgeWing(this.campaign, this.screens, this.recorder, escort).stage(kit);
@@ -262,16 +298,59 @@ export class Chapter1Story implements Story, ExploreListener {
       kit.input,
       this.screens.prompt,
       this,
+      [{ taken: () => kit.input.takeJournal(), open: () => this.journal() }],
     );
+
+    // 저장한 여정이 있으면 이어서 할지 먼저 묻는다.
+    const saved = this.recorder.peek();
+    if (saved) {
+      const resume = (): void => {
+        this.recorder.restore(this.campaign);
+        // 첫 선택을 마쳤고 아직 첫 전투 전이면 동력로 앞의 적이 기다리고 있다.
+        for (const foe of foes) foe.body.setVisible(this.campaign.stage === 1);
+      };
+      director.open(
+        new TitleScene(this.screens.title, this.summary(saved.campaign, saved.savedAt), (pick) =>
+          pick === 'continue' ? resume() : this.recorder.clear(),
+        ),
+      );
+    }
     return new Sequence([director, escort, forge.frame]);
   }
 
   /** 탐색으로 돌아올 때마다: 할 일 표시를 고치고, 동료가 합류한 뒤라면 다시 따라오게 한다. */
   exploring(): void {
+    this.screens.quest.show(this.quest());
+    if (this.campaign.stage >= 1) this.escort?.follow();
+  }
+
+  /** 지금 진행 단계의 할 일. */
+  private quest(): QuestContent {
     const stage = this.campaign.stage;
     const quest = QUESTS[Math.min(stage, QUESTS.length - 1)]!;
-    this.screens.quest.show({ ...quest, hint: QUEST_HINTS[stage] });
-    if (stage >= 1) this.escort?.follow();
+    return { ...quest, hint: QUEST_HINTS[stage] };
+  }
+
+  /** 여행 수첩. 닫으면 back이 있으면 그 장면으로, 없으면 탐색으로 돌아간다. */
+  private journal(back?: () => StoryScene): StoryScene {
+    return new JournalScene(this.screens.journal, this.book, back);
+  }
+
+  /** 이어하기 화면에 적을 저장 요약. */
+  private summary(
+    state: { readonly stage: number; readonly party: readonly { readonly level: number }[] },
+    savedAt: string,
+  ): TitleContent {
+    const quest = QUESTS[Math.min(state.stage, QUESTS.length - 1)]!;
+    const done = state.stage >= QUESTS.length - 1;
+    const when = new Date(savedAt);
+    return {
+      heading: '다시, 회색종 마을로',
+      summary: `${done ? '제1장 완료' : `제1장 진행 중 · ${quest.title}`} · 리시엔 Lv.${state.party[0]?.level ?? 1}`,
+      savedAt: Number.isNaN(when.getTime())
+        ? ''
+        : `${when.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 저장`,
+    };
   }
 
   private toward(from: Readonly<Vec2>, to: Readonly<Vec2>): Vec2 {

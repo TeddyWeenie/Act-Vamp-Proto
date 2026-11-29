@@ -22,6 +22,13 @@ export interface Hotspot {
   open(): StoryScene;
 }
 
+/** 어디서든 키 하나로 여는 장면(여행 수첩 같은 것). 탐색 중에만 열린다. */
+export interface Shortcut {
+  /** 이번 프레임에 눌렸는지. 읽으면 비워진다. 장면이 도는 동안에도 읽어서 눌린 것이 쌓이지 않게 한다. */
+  taken(): boolean;
+  open(): StoryScene;
+}
+
 export interface CircleSpotOptions {
   readonly centre: Readonly<Vec2>;
   readonly radius: number;
