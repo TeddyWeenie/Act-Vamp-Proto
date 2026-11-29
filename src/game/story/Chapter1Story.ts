@@ -7,13 +7,23 @@ import {
   QUESTS,
   REACTOR_FIRST,
 } from '../../data/chapter1';
-import { AMBUSH_RADIUS, COMPANIONS, ORIN, QUEST_HINTS, REACTOR, SENTINELS } from '../../data/chapter1Scene';
+import {
+  AMBUSH_RADIUS,
+  COMPANIONS,
+  HERO_REACH,
+  ORIN,
+  QUEST_HINTS,
+  REACTOR,
+  SENTINELS,
+} from '../../data/chapter1Scene';
 import { ENCOUNTERS } from '../../data/encounters';
 import { HERO_SPECS, START_SUPPLIES } from '../../data/party';
 import { Campaign } from '../../story/Campaign';
 import { FieldArena } from '../battle/Arena';
 import type { Performer } from '../battle/BattleActor';
 import { BattleScene } from '../battle/BattleScene';
+import { ImpactDirector } from '../battle/Impact';
+import { CastStrike, CloseStrike, type Reach, type StrikeStyle } from '../battle/StrikeStyle';
 import type { Updatable } from '../capabilities';
 import { Escort } from '../control/Escort';
 import { ScriptedController } from '../control/ScriptedController';
@@ -57,21 +67,26 @@ export class Chapter1Story implements Story, ExploreListener {
     ]);
     [ORIN, REACTOR].forEach((fixture, i) => world.add(new Prop(fixtures[i]!, fixture.site, look)));
 
+    // 공격 방식: 근접형은 달려가서 때리고, 원거리형은 룬 탄을 쏜다.
+    const styles: Readonly<Record<Reach, StrikeStyle>> = {
+      close: new CloseStrike(),
+      far: new CastStrike(kit.effects),
+    };
     // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
-    const enter = (body: Character<string>, lead: ScriptedController): Performer => {
+    const enter = (body: Character<string>, lead: ScriptedController, reach: Reach): Performer => {
       world.add(body);
       kit.sight.include(body);
-      return { body, lead };
+      return { body, lead, style: styles[reach] };
     };
     const facing = () => new CardinalFacing(angle.azimuth);
     const companions = COMPANIONS.map((spec, i) => {
       const lead = new ScriptedController();
       const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing());
-      return { ...enter(body, lead), id: spec.id, lag: spec.lag };
+      return { ...enter(body, lead, spec.reach), id: spec.id, lag: spec.lag };
     });
     const foes = SENTINELS.map((spec, i) => {
       const lead = new ScriptedController();
-      return enter(new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing()), lead);
+      return enter(new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing()), lead, spec.reach);
     });
     // 적은 첫 선택을 마친 뒤에 나타난다.
     for (const foe of foes) foe.body.setVisible(false);
@@ -89,10 +104,11 @@ export class Chapter1Story implements Story, ExploreListener {
     // 전투 수치의 순서(리시엔, 볼프, 에다)에 맞춰 몸을 짝짓는다.
     const allies = this.campaign.party.map((member): Performer =>
       member.id === HERO_SPECS[0]!.id
-        ? { body: hero, lead: kit.heroLead }
+        ? { body: hero, lead: kit.heroLead, style: styles[HERO_REACH] }
         : companions.find((companion) => companion.id === member.id)!,
     );
 
+    const impact = new ImpactDirector(kit.effects, kit.freeze, kit.lens);
     const { dialogue, result, battle } = this.screens;
     const firstBattle = (): StoryScene =>
       new BattleScene(
@@ -104,6 +120,7 @@ export class Chapter1Story implements Story, ExploreListener {
           sight: kit.sight,
           shape: this.formation,
           arena,
+          impact,
           screen: battle,
           projector: kit.lens,
           opening: BATTLE_OPENING[1],

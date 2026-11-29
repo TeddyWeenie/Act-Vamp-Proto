@@ -11,6 +11,8 @@ import type { StoryScene } from '../story/scene';
 import type { BattleOrders, BattleScreen, FloatKind, Standing } from '../story/screens';
 import type { Arena } from './Arena';
 import { AllyActor, FoeActor, type BattleActor, type Performer } from './BattleActor';
+import type { Beat, Hold } from './beats';
+import type { ImpactFeedback } from './Impact';
 
 /** 전투에 나서는 몸들. 순서는 일행과 적 목록의 순서와 같다. */
 export interface BattleCast {
@@ -27,6 +29,8 @@ export interface BattleSetup {
   readonly sight: SightMap;
   readonly shape: FormationShape;
   readonly arena: Arena;
+  /** 맞는 순간의 손맛(이펙트, 히트 스톱, 넉백, 화면 흔들림)을 맡는 것. */
+  readonly impact: ImpactFeedback;
   readonly screen: BattleScreen;
   readonly projector: ScreenProjector;
   /** 전투가 시작될 때 띄우는 한 줄. */
@@ -41,15 +45,16 @@ const SIGHT_HEIGHT = 2.9;
 const SEARCH_RADIUS = 8;
 /** 자리로 걸어가는 데 주는 시간(초). 넘기면 자리로 바로 옮긴다. */
 const GATHER_LIMIT = 2.6;
-/** 공격 동작이 시작되고 맞는 순간까지, 맞은 뒤 다음 일까지의 시간(초). */
-const STRIKE_SECONDS = 0.26;
+/** 맞은 뒤 다음 일까지의 시간(초). 여럿을 한꺼번에 맞힐 때는 마지막 대상 앞까지 짧게 끊는다. */
 const IMPACT_SECONDS = 0.42;
+const CHAIN_SECONDS = 0.14;
 const SUPPORT_SECONDS = 0.4;
 const ENDING_SECONDS = 1.0;
+/** 달려가기나 탄이 날아가기를 이보다 오래 기다리지 않는다. 길이 막혀도 전투가 멈추지 않게 한다. */
+const HOLD_LIMIT = 2;
 
 type Phase = 'gather' | 'fight' | 'over';
-/** 연출 한 토막. 실행하고 나서 다음 토막까지 기다릴 시간을 돌려준다. */
-type Beat = () => number;
+type HitEvent = Extract<BattleEvent, { type: 'hit' }>;
 
 /**
  * 걷던 자리에서 벌어지는 전투 한 판의 장면.
@@ -66,6 +71,8 @@ export class BattleScene implements StoryScene, BattleOrders {
   private readonly actors = new Map<string, BattleActor>();
   private readonly beats: Beat[] = [];
   private wait = 0;
+  private hold: Hold | null = null;
+  private holdTime = 0;
   private timer = 0;
   private won = false;
 
@@ -83,12 +90,12 @@ export class BattleScene implements StoryScene, BattleOrders {
     this.snapshot = campaign.save();
     this.battle = campaign.engage(encounter);
     this.allies = this.battle.party.map((member, i) => {
-      const { body, lead } = cast.allies[i]!;
-      return new AllyActor(member, body, lead);
+      const { body, lead, style } = cast.allies[i]!;
+      return new AllyActor(member, body, lead, style, ground);
     });
     this.foes = this.battle.enemies.map((enemy, i) => {
-      const { body, lead } = cast.foes[i]!;
-      return new FoeActor(enemy, body, lead);
+      const { body, lead, style } = cast.foes[i]!;
+      return new FoeActor(enemy, body, lead, style, ground);
     });
     for (const actor of [...this.allies, ...this.foes]) {
       this.actors.set(actor.combatant.id, actor);
@@ -126,7 +133,7 @@ export class BattleScene implements StoryScene, BattleOrders {
 
   command(id: CommandId): void {
     const actor = this.battle.active;
-    if (this.phase !== 'fight' || !actor || this.beats.length > 0 || this.wait > 0) return;
+    if (this.phase !== 'fight' || !actor || this.busy) return;
     const result = this.battle.act(id);
     if (!result.ok) {
       this.setup.screen.say(result.reason);
@@ -139,6 +146,11 @@ export class BattleScene implements StoryScene, BattleOrders {
 
   aim(enemy: Enemy): void {
     this.battle.aim(enemy);
+  }
+
+  /** 연출이 아직 남아 있는지. */
+  private get busy(): boolean {
+    return this.beats.length > 0 || this.wait > 0 || this.hold !== null;
   }
 
   /** 주인공과 적 무리의 가운데. 여기서 가장 가까운 빈자리에 대형을 잡는다. */
@@ -161,13 +173,23 @@ export class BattleScene implements StoryScene, BattleOrders {
   }
 
   private fight(dt: number): void {
+    if (this.hold) {
+      this.holdTime += dt;
+      if (!this.hold.done && this.holdTime < HOLD_LIMIT) return;
+      this.hold = null;
+    }
     if (this.wait > 0) {
       this.wait -= dt;
       return;
     }
     const beat = this.beats.shift();
     if (beat) {
-      this.wait = beat();
+      const pause = beat();
+      if (typeof pause === 'number') this.wait = pause;
+      else {
+        this.hold = pause;
+        this.holdTime = 0;
+      }
       return;
     }
     if (this.battle.phase !== 'running') {
@@ -178,11 +200,11 @@ export class BattleScene implements StoryScene, BattleOrders {
     this.present(this.battle.tick(dt));
   }
 
-  /** 규칙이 내놓은 일들을 연출 토막으로 바꿔 줄 세운다. */
+  /** 규칙이 내놓은 일들을 연출 토막으로 바꿔 줄 세운다. 한 사람이 잇달아 때린 일들은 공격 한 번으로 묶는다. */
   private present(events: readonly BattleEvent[]): void {
     const { screen } = this.setup;
-    let striker: string | null = null;
-    for (const event of events) {
+    for (let i = 0; i < events.length; i++) {
+      const event = events[i]!;
       switch (event.type) {
         case 'ready':
           this.beats.push(() => {
@@ -191,27 +213,16 @@ export class BattleScene implements StoryScene, BattleOrders {
           });
           break;
         case 'hit': {
-          const attacker = this.actors.get(event.actor);
-          const target = this.actors.get(event.target);
-          // 한 번의 행동으로 여럿을 때릴 때는 공격 동작을 한 번만 한다.
-          if (attacker && striker !== event.actor) {
-            striker = event.actor;
-            this.beats.push(() => {
-              attacker.strike();
-              if (attacker instanceof FoeActor) screen.say(`${attacker.combatant.name}의 공격`);
-              return STRIKE_SECONDS;
-            });
+          const hits: HitEvent[] = [event];
+          for (
+            let next = events[i + 1];
+            next?.type === 'hit' && next.actor === event.actor;
+            next = events[i + 1]
+          ) {
+            hits.push(next);
+            i++;
           }
-          this.beats.push(() => {
-            if (target) {
-              target.refresh();
-              if (event.hp > 0) this.float(target, `-${event.hp}`, 'damage');
-              if (event.bp > 0) this.float(target, `배리어 -${event.bp}`, 'barrier', 0.05);
-              if (event.broken) this.float(target, '배리어 파괴!', 'note', 0.1);
-              if (event.hp === 0 && event.bp === 0) this.float(target, '막음', 'note');
-            }
-            return IMPACT_SECONDS;
-          });
+          this.strike(hits);
           break;
         }
         case 'heal': {
@@ -237,6 +248,49 @@ export class BattleScene implements StoryScene, BattleOrders {
         }
       }
     }
+  }
+
+  /**
+   * 공격 한 번: 공격하는 방식대로 다가가거나 쏘고(windUp), 대상마다 맞는 순간을 보여 준 뒤, 제자리로 돌아온다(followThrough).
+   * 쓰러진 모습은 맞는 순간의 넉백과 번쩍임을 다 보여 준 다음에 맞춘다.
+   */
+  private strike(hits: readonly HitEvent[]): void {
+    const attacker = this.actors.get(hits[0]!.actor);
+    const targets = hits.map((hit) => this.actors.get(hit.target));
+    if (attacker) {
+      if (attacker instanceof FoeActor) {
+        this.beats.push(() => {
+          this.setup.screen.say(`${attacker.combatant.name}의 공격`);
+          return 0;
+        });
+      }
+      const aimed = [...new Set(targets.filter((target): target is BattleActor => target !== undefined))];
+      this.beats.push(...attacker.style.windUp(attacker, aimed));
+    }
+    hits.forEach((hit, n) => {
+      const target = targets[n];
+      const last = n === hits.length - 1;
+      this.beats.push(() => {
+        if (target) this.land(target, hit, attacker);
+        return last ? IMPACT_SECONDS : CHAIN_SECONDS;
+      });
+    });
+    if (attacker) this.beats.push(...attacker.style.followThrough(attacker));
+    this.beats.push(() => {
+      for (const target of targets) target?.refresh();
+      return 0;
+    });
+  }
+
+  /** 맞는 순간: 손맛 연출을 맡기고, 숫자를 띄운다. */
+  private land(target: BattleActor, hit: HitEvent, attacker: BattleActor | undefined): void {
+    const felled = !target.combatant.alive;
+    const from = attacker?.position ?? { x: target.position.x - 1, z: target.position.z };
+    this.setup.impact.land(target, { hp: hit.hp, bp: hit.bp, broken: hit.broken, felled }, from);
+    if (hit.hp > 0) this.float(target, `-${hit.hp}`, 'damage');
+    if (hit.bp > 0) this.float(target, `배리어 -${hit.bp}`, 'barrier', 0.05);
+    if (hit.broken) this.float(target, '배리어 파괴!', 'note', 0.1);
+    if (hit.hp === 0 && hit.bp === 0) this.float(target, '막음', 'note');
   }
 
   /** 모두가 지금 화면의 어디에 서 있는지. 화면이 이름표와 명령 메뉴를 그 곁에 붙인다. */

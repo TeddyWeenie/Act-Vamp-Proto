@@ -1,9 +1,35 @@
-import { Group, Mesh, PlaneGeometry, type MeshBasicMaterial, type Texture } from 'three';
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from 'three';
 import { CELL, FIGURE_HEIGHT, FOOT_MARGIN, type SpriteSheet } from '../data/sprites';
 import type { SpriteAnimator } from '../game/capabilities';
 import { frameAt, isFinished } from '../game/logic/animation';
 import type { ViewAngle } from '../game/logic/view';
 import { ORDER, type SpriteLook } from './look';
+
+/** 번쩍임이 가장 밝을 때의 불투명도. 1이면 그림이 완전히 하얀 실루엣이 된다. */
+const FLASH_PEAK = 0.85;
+
+/**
+ * 그림의 모양(알파)만 빌려 하얗게 칠하는 재질. 맞은 순간 덮어 그려 번쩍이게 한다.
+ * 그림 재질은 화면 느낌(look)이 꾸미므로 건드리지 않고, 이것을 그 위에 한 겹 더 얹는다.
+ */
+function flashMaterial(map: Texture): MeshBasicMaterial {
+  const material = new MeshBasicMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#include <map_fragment>\n\tdiffuseColor.rgb = vec3(1.0);',
+    );
+  };
+  return material;
+}
 
 /**
  * 3D 장면 안에 세운 2D 동작 그림.
@@ -13,6 +39,10 @@ import { ORDER, type SpriteLook } from './look';
 export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
   readonly root = new Group();
   private readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  /** 그림과 같은 자리, 같은 크기로 겹쳐 둔 하얀 실루엣. 평소에는 감춰 둔다. */
+  private readonly glow: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  private flashLeft = 0;
+  private flashSpan = 0;
   private readonly cellHeight: number;
   private readonly cellWidth: number;
   private current: Name;
@@ -39,6 +69,12 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
     this.mesh.renderOrder = ORDER.sprite;
     this.root.add(this.mesh);
 
+    // 실루엣은 그림의 자식이라 크기, 자리, 프레임(텍스처 좌표)을 그대로 따라간다.
+    this.glow = new Mesh(geometry, flashMaterial(textures[first]));
+    this.glow.renderOrder = ORDER.sprite;
+    this.glow.visible = false;
+    this.mesh.add(this.glow);
+
     this.root.add(look.footShadow(sheet.height));
 
     this.apply();
@@ -57,6 +93,7 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
     this.current = name;
     this.time = 0;
     this.mesh.material.map = this.textures[name];
+    this.glow.material.map = this.textures[name];
     this.shownFrame = -1;
     this.apply();
   }
@@ -72,9 +109,26 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
     this.root.position.set(x, height, z);
   }
 
+  flash(seconds: number): void {
+    this.flashLeft = seconds;
+    this.flashSpan = seconds;
+    this.showFlash();
+  }
+
   update(dt: number): void {
     this.time += dt;
+    if (this.flashLeft > 0) {
+      this.flashLeft = Math.max(0, this.flashLeft - dt);
+      this.showFlash();
+    }
     this.apply();
+  }
+
+  /** 처음 절반은 가장 밝게 두고, 나머지 동안 사그라든다. */
+  private showFlash(): void {
+    const k = this.flashSpan > 0 ? Math.min(1, (2 * this.flashLeft) / this.flashSpan) : 0;
+    this.glow.visible = k > 0;
+    this.glow.material.opacity = FLASH_PEAK * k;
   }
 
   private apply(): void {

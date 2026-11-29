@@ -768,6 +768,10 @@ body.in-battle::after {
 }
 .battle-float-damage {
   color: #ff8d7a;
+  /* 피해 숫자는 맞는 순간 크게 튀어나왔다가 제 크기로 돌아온 뒤 떠오른다. */
+  animation:
+    float-pop 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) both,
+    float-up 1s ease-out forwards;
 }
 .battle-float-barrier {
   color: #9fd4f0;
@@ -780,6 +784,14 @@ body.in-battle::after {
 .battle-float-note {
   color: var(--gold);
   font-size: 1.25em;
+}
+@keyframes float-pop {
+  from {
+    transform: translate(-50%, -100%) scale(1.9);
+  }
+  to {
+    transform: translate(-50%, -100%) scale(1);
+  }
 }
 @keyframes float-up {
   from {

@@ -1,5 +1,6 @@
 import { SRGBColorSpace, Scene, TextureLoader, WebGLRenderer } from 'three';
 import { ModelLibrary } from '../render/ModelLibrary';
+import { PaperEffects } from '../render/PaperEffects';
 import { TextureLibrary } from '../render/TextureLibrary';
 import { SpriteFactory } from '../render/SpriteFactory';
 import { QuarterCamera } from '../render/camera';
@@ -22,6 +23,7 @@ import { towardCamera } from './logic/view';
 import type { Staging } from './staging/Staging';
 import type { Story } from './story/Story';
 import { CameraFocus } from './systems/CameraFocus';
+import { HitStop } from './systems/HitStop';
 import { CollisionMap } from './systems/CollisionMap';
 import { OcclusionSystem } from './systems/OcclusionSystem';
 
@@ -88,6 +90,9 @@ export class GameFactory {
     occlusion.watch(hero);
 
     const focus = new CameraFocus(hero);
+    // 히트 스톱은 월드의 시간만 멈춘다. 이야기(전투 연출)와 카메라는 그대로 흐른다.
+    const clock = new HitStop(world);
+    const effects = world.add(new PaperEffects());
     const tale = await this.story?.stage({
       world,
       hero,
@@ -98,6 +103,8 @@ export class GameFactory {
       sight: occlusion,
       focus,
       lens: view,
+      freeze: clock,
+      effects,
       input,
       look: this.look,
       art: sprites,
@@ -105,7 +112,7 @@ export class GameFactory {
       viewHeight,
     });
     // 이야기가 조종자를 먼저 정하고, 그다음 월드가 그 조종대로 움직인다.
-    const frame = tale ? new Sequence([tale, world]) : world;
+    const frame = tale ? new Sequence([tale, clock]) : clock;
 
     return {
       game: new Game(renderer, scene, view, frame, focus, input, this.look),

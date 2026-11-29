@@ -33,7 +33,7 @@ describe('대화 진행', () => {
 describe('연출용 조종', () => {
   it('자리로 가기는 도착하면 끝난다', () => {
     const go = new GoTo({ x: 3, z: 0 });
-    expect(go.moveIntent({ x: 0, z: 0 })).toEqual({ dir: { x: 1, z: 0 }, maxDistance: 3 });
+    expect(go.moveIntent({ x: 0, z: 0 })).toEqual({ dir: { x: 1, z: 0 }, maxDistance: 3, pace: 1 });
     expect(go.arrived).toBe(false);
     expect(go.moveIntent({ x: 2.99, z: 0 })).toBeNull();
     expect(go.arrived).toBe(true);

@@ -2,10 +2,13 @@ import type { BuildingLook, SpriteLook } from '../../render/look';
 import type { World } from '../World';
 import type { CloseUpLens } from '../battle/Arena';
 import type {
+  BattleEffects,
   ClearanceMap,
   OcclusionWatch,
   ScreenProjector,
+  ScreenShaker,
   SightMap,
+  TimeFreeze,
   Updatable,
   WalkableSpace,
 } from '../capabilities';
@@ -40,7 +43,11 @@ export interface StoryKit {
   /** 건물이나 나무에 가려지면 그것을 옅게 해 줄 대상을 등록하는 곳. */
   readonly sight: OcclusionWatch & SightMap;
   readonly focus: CameraFocus;
-  readonly lens: CloseUpLens & ScreenProjector;
+  readonly lens: CloseUpLens & ScreenProjector & ScreenShaker;
+  /** 맞는 순간 세상을 잠깐 멈추는 것(히트 스톱). */
+  readonly freeze: TimeFreeze;
+  /** 전투의 시각 효과(타격 조각, 룬 탄)를 띄우는 것. */
+  readonly effects: BattleEffects;
   readonly input: InteractInput;
   readonly look: SpriteLook & Pick<BuildingLook, 'groundShadow' | 'fadeRate'>;
   /** 인물의 동작 그림과 세워 놓을 그림을 불러오는 곳. */

@@ -56,6 +56,10 @@ describe('4방향 고르기', () => {
 });
 
 class FakeSprite implements SpriteAnimator<CardinalClip> {
+  flashes = 0;
+  flash(): void {
+    this.flashes++;
+  }
   readonly root = new Group();
   clip: CardinalClip = 'frontIdle';
   finished = false;

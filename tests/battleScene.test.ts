@@ -5,15 +5,17 @@ import type { CommandId } from '../src/battle/commands';
 import { ENCOUNTERS, type EncounterSpec } from '../src/data/encounters';
 import { HERO_SPECS, START_SUPPLIES } from '../src/data/party';
 import type { Arena } from '../src/game/battle/Arena';
-import type { Performer } from '../src/game/battle/BattleActor';
+import type { BattleActor, Performer } from '../src/game/battle/BattleActor';
 import { BattleScene } from '../src/game/battle/BattleScene';
-import type { ScreenProjector, SpriteAnimator } from '../src/game/capabilities';
+import type { HitReport, ImpactFeedback } from '../src/game/battle/Impact';
+import { CastStrike, CloseStrike, type StrikeStyle } from '../src/game/battle/StrikeStyle';
+import type { BattleEffects, ScreenProjector, SpriteAnimator } from '../src/game/capabilities';
 import { ScriptedController } from '../src/game/control/ScriptedController';
 import { StandIn } from '../src/game/entities/StandIn';
 import { CardinalFacing } from '../src/game/logic/facing';
 import { DEFAULT_FORMATION, type FormationPlan, type FormationShape } from '../src/game/logic/formation';
 import type { Footprint } from '../src/game/logic/movement';
-import type { Vec2 } from '../src/game/logic/view';
+import type { Vec2, Vec3 } from '../src/game/logic/view';
 import type { BattleOrders, BattleScreen, Standing } from '../src/game/story/screens';
 import { CollisionMap } from '../src/game/systems/CollisionMap';
 import type { Pose } from '../src/game/states/characterStates';
@@ -21,6 +23,10 @@ import { Campaign } from '../src/story/Campaign';
 
 /** 그림 없이 자세만 기억하는 가짜 동작 그림. 공격은 0.3초 뒤에 끝난다. */
 class FakeSprite implements SpriteAnimator<Pose> {
+  flashes = 0;
+  flash(): void {
+    this.flashes++;
+  }
   readonly root = new Group();
   clip: Pose = 'idle';
   private time = 0;
@@ -82,6 +88,25 @@ class FakeArena implements Arena {
   }
 }
 
+/** 맞은 순간을 기록해 두는 가짜 손맛 연출. 맞은 때 때린 사람이 어디 있었는지도 적어 둔다. */
+class FakeImpact implements ImpactFeedback {
+  readonly lands: { target: string; at: Vec2; report: HitReport; from: Vec2 }[] = [];
+  land(target: BattleActor, report: HitReport, from: Readonly<Vec2>): void {
+    const at = { x: target.position.x, z: target.position.z };
+    this.lands.push({ target: target.combatant.name, at, report, from: { x: from.x, z: from.z } });
+  }
+}
+
+/** 탄을 쏘면 바로 닿는 가짜 효과. 쏜 자리와 닿을 자리를 적어 둔다. */
+class FakeEffects implements BattleEffects {
+  readonly launches: { from: Vec3; to: Vec3 }[] = [];
+  burst(): void {}
+  launch(from: Readonly<Vec3>, to: Readonly<Vec3>) {
+    this.launches.push({ from: { ...from }, to: { ...to } });
+    return { landed: true };
+  }
+}
+
 /** 장면의 x를 화면 가로로, 높이를 화면 세로로 옮기는 가짜 카메라. */
 const projector: ScreenProjector = {
   toScreen: (point) => ({ x: 0.5 + point.x / 40, y: 0.5 - point.y / 10 }),
@@ -104,14 +129,19 @@ function stage(options: { obstacle?: Footprint; shape?: FormationShape; encounte
   const map = new CollisionMap(BOUNDS);
   if (options.obstacle) map.add({ footprint: options.obstacle });
   const bodies: StandIn[] = [];
-  const walkOn = (start: Vec2): Performer => {
+  const effects = new FakeEffects();
+  const close = new CloseStrike();
+  const far = new CastStrike(effects);
+  const walkOn = (start: Vec2, style: StrikeStyle = close): Performer => {
     const lead = new ScriptedController();
     const body = new StandIn(new FakeSprite(), BODY, map, lead, start, new CardinalFacing(0));
     bodies.push(body);
-    return { body, lead };
+    return { body, lead, style };
   };
-  const allies = [walkOn({ x: 0, z: 0 }), walkOn({ x: -1.5, z: 0.4 }), walkOn({ x: -2.8, z: -0.3 })];
+  // 리시엔과 볼프는 근접형, 에다는 원거리형이다.
+  const allies = [walkOn({ x: 0, z: 0 }), walkOn({ x: -1.5, z: 0.4 }), walkOn({ x: -2.8, z: -0.3 }, far)];
   const foes = [walkOn({ x: 4, z: 0.5 }), walkOn({ x: 4.6, z: -1.2 })];
+  const impact = new FakeImpact();
   const campaign = new Campaign(HERO_SPECS, START_SUPPLIES);
   campaign.choose('wolf');
   const screen = new FakeScreen();
@@ -126,6 +156,7 @@ function stage(options: { obstacle?: Footprint; shape?: FormationShape; encounte
       sight: { isInSight: () => true },
       shape: options.shape ?? DEFAULT_FORMATION,
       arena,
+      impact,
       screen,
       projector,
       opening: '조우!',
@@ -143,7 +174,7 @@ function stage(options: { obstacle?: Footprint; shape?: FormationShape; encounte
       if (pick && screen.offered) screen.orders!.command(pick(screen.offered));
     }
   };
-  return { scene, screen, arena, campaign, map, allies, foes, outcomes, run };
+  return { scene, screen, arena, campaign, map, allies, foes, outcomes, run, impact, effects };
 }
 
 describe('그 자리에서 벌어지는 전투 장면', () => {
@@ -264,5 +295,57 @@ describe('그 자리에서 벌어지는 전투 장면', () => {
     // 아군은 화면 위쪽(뒷모습)을, 적은 아래쪽을 본다.
     expect(allies[0]!.body.facing.back).toBe(true);
     expect(foes[0]!.body.facing.back).toBe(false);
+  });
+  it('근접형은 대상 앞까지 달려가 때리고, 맞힌 뒤 제자리로 돌아와 다시 맞은편을 본다', () => {
+    const { scene, screen, arena, allies, impact, run } = stage();
+    scene.begin();
+    run(20);
+    expect(screen.offered?.name).toBe('리시엔');
+    const home = arena.plan!.party[0]!;
+    screen.orders!.command('attack');
+    for (let t = 0; t < 3 && impact.lands.length === 0; t += DT) run(DT);
+    const hit = impact.lands[0]!;
+    // 때리는 순간 리시엔은 대상 바로 앞(몸 폭 둘과 틈 0.35)에 있고, 대형 자리에서는 멀리 떠나 있다.
+    expect(Math.hypot(hit.from.x - hit.at.x, hit.from.z - hit.at.z)).toBeCloseTo(2 * BODY.radius + 0.35, 1);
+    expect(hit.from.x).toBeLessThan(hit.at.x);
+    expect(Math.hypot(hit.from.x - home.x, hit.from.z - home.z)).toBeGreaterThan(2);
+    // 돌아와서 자기 자리에 서고, 적 쪽(오른쪽)을 본다.
+    run(2.5);
+    expect(allies[0]!.body.position.x).toBeCloseTo(home.x, 1);
+    expect(allies[0]!.body.position.z).toBeCloseTo(home.z, 1);
+    expect(allies[0]!.body.facing.left).toBe(false);
+  });
+
+  it('원거리형은 제자리에서 탄을 쏘고, 탄이 닿은 뒤에 맞는다', () => {
+    const { scene, screen, arena, impact, effects, run } = stage();
+    scene.begin();
+    let edaTurn = false;
+    for (let t = 0; t < 60 && effects.launches.length === 0; t += DT) {
+      run(DT);
+      if (screen.offered && !scene.finished) {
+        edaTurn = screen.offered.name === '에다';
+        screen.orders!.command(edaTurn ? 'attack' : 'guard');
+      }
+    }
+    expect(edaTurn).toBe(true);
+    const home = arena.plan!.party[2]!;
+    const shot = effects.launches[0]!;
+    // 탄은 에다의 자리 바로 앞, 몸 중간보다 높은 곳에서 나가 적의 가슴으로 간다.
+    expect(shot.from.x).toBeGreaterThan(home.x);
+    expect(shot.from.x - home.x).toBeLessThan(1.2);
+    expect(shot.from.y).toBeGreaterThan(BODY.height * 0.5);
+    const before = impact.lands.length;
+    run(0.5);
+    expect(impact.lands.length).toBeGreaterThan(before);
+    expect(impact.lands.at(-1)!.from.x).toBeCloseTo(home.x, 1);
+  });
+
+  it('맞는 순간마다 손맛 연출에 맞은 결과를 넘긴다', () => {
+    const { scene, impact, run } = stage();
+    scene.begin();
+    run(600, () => 'skill');
+    expect(impact.lands.length).toBeGreaterThan(0);
+    // 쓰러뜨린 한 방은 쓰러졌다고 알려 준다.
+    expect(impact.lands.some((land) => land.report.felled)).toBe(true);
   });
 });

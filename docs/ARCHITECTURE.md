@@ -25,7 +25,7 @@ src/
     systems/               여러 객체에 걸친 규칙: 충돌 지도, 가림 검사, 카메라 초점
     staging/               카메라 구도와 그에 딸린 그림·배치의 묶음: Staging, QuarterStaging, TopStaging
     story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story)
-    battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena
+    battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena, StrikeStyle(공격 방식), ImpactDirector(타격감)
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
   render/                  화면 표현: 카메라, 스프라이트, 모델 보관소
     look.ts                화면 느낌의 약속(SceneLook)과 공통 뼈대(BaseLook)
@@ -71,6 +71,10 @@ BattleActor (추상)     전투 수치와 장면 속의 몸을 잇는다
 ├─ AllyActor           쓰러지면 눕고, 회복되면 일어난다
 └─ FoeActor            쓰러지면 사라진다
 
+StrikeStyle (약속)     공격 한 번을 어떻게 보여 줄지
+├─ CloseStrike         근접형: 대상 앞까지 달려가 때리고 제자리로 돌아온다
+└─ CastStrike          원거리형: 제자리에서 룬 탄을 쏘고, 탄이 닿으면 맞는다
+
 CharacterState (추상)
 ├─ IdleState
 ├─ WalkState
@@ -97,6 +101,7 @@ BaseLook (추상)
 - **이야기 장면**: `StoryDirector`는 `StoryScene`의 `begin`, `update`, `next`만 부릅니다. 대화(`TalkScene`), 전투(`BattleScene`), 결과(`ResultScene`)가 각자 다르게 진행하고 다음 장면을 정합니다.
 - **화면**: 장면은 `screens.ts`의 약속(`DialogueScreen`, `BattleScreen` 등)에만 기대고, 실제 화면은 `src/ui/`의 HTML 구현이 맡습니다. 테스트는 가짜 화면을 끼워 브라우저 없이 전투 장면을 끝까지 돌립니다.
 - **쓰러진 모습**: `BattleActor.refresh`를 아군(`AllyActor`)은 눕는 것으로, 적(`FoeActor`)은 사라지는 것으로 구현합니다.
+- **공격 방식**: `BattleScene`은 때리는 사람의 `StrikeStyle`이 준 연출 토막(다가가기, 쏘기, 돌아오기)을 그대로 줄 세울 뿐입니다. 누가 근접형인지는 `data/chapter1Scene.ts`의 `reach`가 정합니다. 새 방식(돌진기, 연타)은 클래스를 더합니다.
 
 ### 캡슐화
 
@@ -143,6 +148,18 @@ BaseLook (추상)
 6. 이기면 `Campaign.claim`으로 보상을 받고, 지면 떠 둔 상태로 되돌린 뒤 다시 도전합니다.
 
 대형은 아군이 왼쪽, 적이 오른쪽에 서는 것으로 정했습니다(`DEFAULT_FORMATION`). 그래서 전투 동작 그림은 아군은 오른쪽을 보는 것, 적은 왼쪽을 보는 것만 있으면 됩니다.
+
+### 공격과 타격감
+
+- 근접형(리시엔, 볼프, 파수기, 잔향)은 대상 앞, 무기가 닿는 자리까지 평소의 3배쯤 빠르게 달려가 때리고 돌아옵니다. 그 자리는 대상보다 조금 화면 앞쪽이라 때리는 쪽이 늘 앞에 보입니다.
+  가는 길에 나무나 건물이 있으면 `logic/route.ts`의 `planRoute`가 옆으로 비켜선 자리를 하나 거쳐 가는 길을 찾습니다(`FollowRoute`). 캐릭터는 벽이나 나무를 뚫고 지나가지 않습니다.
+- 원거리형(에다)은 제자리에서 술식을 그리고, 대상마다 룬 탄이 하나씩 날아갑니다. 탄이 닿은 다음에 맞습니다.
+- 맞는 순간은 `ImpactDirector`가 맡습니다. 맞은 무게(`weighHit`: 스침, 보통, 센 타격)에 따라 크기만 달리해서 넷을 함께 씁니다.
+  1. 종이 조각과 오려 낸 별(`PaperEffects`): 몸에 들어가면 흰색·붉은색 조각, 배리어에만 맞으면 푸른 조각, 배리어가 깨지면 유리 조각과 고리.
+  2. 히트 스톱(`HitStop`): 월드의 시간만 0.03~0.13초 멈춥니다. 이야기와 카메라는 그대로 흐르고, 겹쳐 멈추면 가장 긴 것 하나만 지킵니다.
+  3. 번쩍임과 넉백: 맞은 그림 위에 하얀 실루엣을 잠깐 겹치고(`SpriteView.flash`), 보이는 자리만 뒤로 밀었다가 종이처럼 흔들리며 돌아옵니다(`logic/recoil.ts`). 실제 자리는 그대로라 충돌·대형 계산과 다투지 않습니다.
+  4. 화면 흔들림(`QuarterCamera.shake`): 배리어 파괴나 쓰러뜨린 한 방처럼 센 타격에만 씁니다. 자주 흔들면 어지럽고 오히려 덜 세 보이기 때문입니다.
+- 효과 그림은 파일 없이 캔버스에 직접 오려 그립니다. 별과 조각에는 짙은 테두리를 둘러 종이 오리기 화풍에 맞춥니다.
 
 ### 전투 화면의 배치
 

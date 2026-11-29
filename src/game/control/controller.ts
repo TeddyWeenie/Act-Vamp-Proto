@@ -4,6 +4,8 @@ import type { Vec2 } from '../logic/view';
 export interface MoveIntent {
   readonly dir: Readonly<Vec2>;
   readonly maxDistance: number;
+  /** 걷는 속도에 곱하는 배율. 전투에서 적에게 달려들 때처럼 평소보다 빨리 갈 때 쓴다. 없으면 1이다. */
+  readonly pace?: number;
 }
 
 /** 이동 의사를 내놓는 것. 키보드, 클릭, 나중에는 길 찾기나 AI가 여기에 맞춰 들어온다. */

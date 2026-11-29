@@ -1,3 +1,4 @@
+import type { Reach } from '../game/battle/StrikeStyle';
 import type { CharacterBody } from '../game/entities/Character';
 import type { PropSite } from '../game/entities/Prop';
 import type { Vec2 } from '../game/logic/view';
@@ -33,7 +34,12 @@ export interface ActorSpec<Clip extends string> {
   readonly sheet: SpriteSheet<Clip>;
   readonly body: CharacterBody;
   readonly start: Vec2;
+  /** 전투에서 공격하는 방식. close는 달려가서 때리고, far는 제자리에서 쏜다. */
+  readonly reach: Reach;
 }
+
+/** 리시엔은 레이피어로 찌르는 근접형이다. */
+export const HERO_REACH: Reach = 'close';
 
 /** 동료는 주인공처럼 네 방향 그림을 쓴다. */
 export interface CompanionSpec extends ActorSpec<CardinalClip> {
@@ -74,6 +80,7 @@ export const COMPANIONS: readonly CompanionSpec[] = [
     sheet: WOLF_CARDINAL,
     body: { speed: 4.1, radius: 0.45, height: WOLF_CARDINAL.height },
     start: { x: -5.5, z: -1.3 },
+    reach: 'close',
     lag: 1.7,
   },
   {
@@ -81,6 +88,7 @@ export const COMPANIONS: readonly CompanionSpec[] = [
     sheet: EDDA_CARDINAL,
     body: { speed: 4.1, radius: 0.42, height: EDDA_CARDINAL.height },
     start: { x: -1.9, z: -3.0 },
+    reach: 'far',
     lag: 3.1,
   },
 ];
@@ -93,12 +101,14 @@ export const SENTINELS: readonly ActorSpec<Pose>[] = [
     sheet: SENTINEL,
     body: { speed: 4.4, radius: 0.55, height: SENTINEL.height },
     start: { x: 9.2, z: -1.2 },
+    reach: 'close',
   },
   {
     id: 'e1',
     sheet: RIFT_ECHO,
     body: { speed: 4.8, radius: 0.45, height: RIFT_ECHO.height },
     start: { x: 9.9, z: -3.1 },
+    reach: 'close',
   },
 ];
 

@@ -8,6 +8,10 @@ import type { HeroClip } from '../src/data/sprites';
 
 /** 그림 없이 동작 이름만 기억하는 가짜 스프라이트. */
 class FakeSprite implements SpriteAnimator<HeroClip> {
+  flashes = 0;
+  flash(): void {
+    this.flashes++;
+  }
   readonly root = new Group();
   clip: HeroClip = 'idle';
   finished = false;
