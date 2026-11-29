@@ -1,3 +1,4 @@
+import type { Soundtrack } from '../../audio/Soundtrack';
 import type { BuildingLook, SpriteLook } from '../../render/look';
 import type { World } from '../World';
 import type { CloseUpLens } from '../battle/Arena';
@@ -65,7 +66,11 @@ export interface StoryKit {
   /** 건물이나 나무에 가려지면 그것을 옅게 해 줄 대상을 등록하는 곳. */
   readonly sight: OcclusionWatch & SightMap;
   readonly focus: CameraFocus;
-  readonly lens: CloseUpLens & ScreenProjector & ScreenShaker & CameraCut;
+  readonly lens: CloseUpLens & ScreenProjector & CameraCut;
+  /** 센 타격 때 화면을 흔드는 것. 설정에서 끄면 흔들지 않는다. */
+  readonly shaker: ScreenShaker;
+  /** 음악과 효과음. */
+  readonly sound: Soundtrack;
   /** 맞는 순간 세상을 잠깐 멈추는 것(히트 스톱). */
   readonly freeze: TimeFreeze;
   /** 전투의 시각 효과(타격 조각, 룬 탄)를 띄우는 것. */

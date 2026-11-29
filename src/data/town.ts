@@ -31,9 +31,9 @@ export interface BuildingPlacement extends BuildingKind {
 const HOUSE: BuildingKind = {
   model: '/assets/models/townhouse.glb',
   fittings: [
-    { image: '/assets/fittings/door.png', across: 0.504, bottom: 0.0865, height: 0.249, lift: 0.004 },
-    { image: '/assets/fittings/flowerbox.png', across: 0.5, bottom: 0.39, height: 0.108, lift: 0.02 },
-    { image: '/assets/fittings/lantern.png', across: 0.25, bottom: 0.2, height: 0.13, lift: 0.02 },
+    { image: '/assets/fittings/door.webp', across: 0.504, bottom: 0.0865, height: 0.249, lift: 0.004 },
+    { image: '/assets/fittings/flowerbox.webp', across: 0.5, bottom: 0.39, height: 0.108, lift: 0.02 },
+    { image: '/assets/fittings/lantern.webp', across: 0.25, bottom: 0.2, height: 0.13, lift: 0.02 },
   ],
 };
 
@@ -105,7 +105,7 @@ export interface PropPlacement extends PropKind {
 }
 
 const TREE: PropKind = {
-  image: '/assets/props/tree.png',
+  image: '/assets/props/tree.webp',
   height: 6.8,
   block: { width: 0.9, depth: 0.5 },
   shadow: { width: 2.7, depth: 1.8, height: 5.0, round: true },
@@ -113,14 +113,14 @@ const TREE: PropKind = {
 };
 
 const FENCE: PropKind = {
-  image: '/assets/props/fence.png',
+  image: '/assets/props/fence.webp',
   height: 1.25,
   block: { width: 1.5, depth: 0.3 },
   shadow: { width: 1.5, depth: 0.15, height: 0.8 },
 };
 
 const BARREL: PropKind = {
-  image: '/assets/props/barrel.png',
+  image: '/assets/props/barrel.webp',
   height: 2.0,
   block: { width: 1.2, depth: 0.6 },
   shadow: { width: 1.2, depth: 0.6, height: 1.2 },

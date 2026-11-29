@@ -21,12 +21,14 @@ export interface StrikeStyle {
   followThrough(attacker: BattleActor): Beat[];
 }
 
-/** 근접 공격: 첫 대상 앞까지 달려가 휘두르고, 다 맞힌 뒤 제자리로 돌아온다. */
+/** 근접 공격: 첫 대상 앞까지 달려가 휘두르고, 다 맞힌 뒤 제자리로 돌아온다. 효과를 받으면 맞는 순간 베기 자국을 남긴다. */
 export class CloseStrike implements StrikeStyle {
+  constructor(private readonly effects: BattleEffects | null = null) {}
+
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     const target = targets[0];
     if (!target) return [];
-    return [
+    const beats: Beat[] = [
       () => attacker.charge(target),
       () => {
         attacker.face(target);
@@ -34,6 +36,18 @@ export class CloseStrike implements StrikeStyle {
         return STRIKE_LEAD;
       },
     ];
+    const effects = this.effects;
+    if (effects) {
+      beats.push(() => {
+        const away = {
+          x: target.position.x - attacker.position.x,
+          z: target.position.z - attacker.position.z,
+        };
+        effects.slash(target.chest, away);
+        return 0;
+      });
+    }
+    return beats;
   }
 
   followThrough(attacker: BattleActor): Beat[] {
@@ -125,9 +139,11 @@ export class BloodMoonThrust implements StrikeStyle {
  * 맞는 순간과 같은 박자에 고리가 퍼지도록 내려치는 칸(네 번째)에 맞춘다.
  */
 export class BellSlam implements StrikeStyle {
-  private readonly close = new CloseStrike();
+  private readonly close: CloseStrike;
 
-  constructor(private readonly effects: BattleEffects) {}
+  constructor(private readonly effects: BattleEffects) {
+    this.close = new CloseStrike();
+  }
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     const target = targets[0];

@@ -231,6 +231,7 @@ export class BattleScene implements StoryScene, BattleOrders {
             if (target) {
               target.refresh();
               this.float(target, event.text, 'heal');
+              this.setup.impact.restore(target, event.mend);
             }
             return SUPPORT_SECONDS;
           });

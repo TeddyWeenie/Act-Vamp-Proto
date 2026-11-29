@@ -57,24 +57,16 @@ kbd {
     monospace;
   text-align: center;
 }
-#loading {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--gold);
-  letter-spacing: 0.2em;
-  transition: opacity 0.4s;
-}
-#loading.done {
-  opacity: 0;
-  pointer-events: none;
-}
 @media (max-width: 720px) {
+  /* 좁은 화면에서는 안내가 화면 밖으로 넘치지 않게 여러 줄로 감싼다. */
   #hint {
     font-size: 11px;
-    gap: 10px;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    border-radius: 14px;
   }
   #hint span:last-child {
     display: none;
@@ -274,9 +266,6 @@ body.in-battle::after {
 }
 #ui {
   z-index: 2;
-}
-#loading {
-  z-index: 3;
 }
 /* 전투 화면의 글자와 칸은 모두 em으로 잡아, 장면이 화면 높이에 맞춰 커지고 작아질 때 함께 커지고 작아진다. */
 .battle {
@@ -1240,6 +1229,7 @@ body.in-battle::after {
 }
 .title-actions {
   justify-content: center;
+}
 
 /* 시뮬레이터에서 적용한 시험 전투 수치로 도는 중이라는 알림(BalanceBadge) */
 .balance-badge {
@@ -1275,4 +1265,270 @@ body.in-battle::after {
 }
 .balance-badge.stale button {
   display: inline-block;
+}
+
+/* ---------- 첫 화면 ---------- */
+.front-title {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: auto;
+  background: #1b1d33;
+  transition: opacity 0.9s ease;
+}
+.front-title.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.front-art {
+  position: absolute;
+  inset: 0;
+  background: url('/assets/title/key-art.webp') 30% 50% / cover no-repeat;
+  animation: front-drift 40s ease-in-out infinite alternate;
+}
+/* 그림이 아주 느리게 다가와서 멈춘 그림이 아니라는 느낌만 준다. */
+@keyframes front-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+.front-heading {
+  position: absolute;
+  top: 50%;
+  right: clamp(24px, 9vw, 200px);
+  transform: translateY(-58%);
+  /* 글자와 단추를 모두 em으로 잡아, 큰 화면에서는 함께 커지고 작은 화면에서는 함께 작아진다. */
+  font-size: clamp(13px, 1.8vh, 26px);
+  width: min(24em, 44vw);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.75);
+}
+.front-kicker {
+  color: var(--gold);
+  letter-spacing: 0.5em;
+  font-size: 0.8em;
+}
+.front-name {
+  margin: 0;
+  font-size: min(6.4em, 10vw);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.05;
+  color: var(--paper);
+}
+.front-sub {
+  margin: 0 0 1.1em;
+  font-size: 1.35em;
+  letter-spacing: 0.4em;
+  color: #e7c9a0;
+}
+.front-status {
+  margin: 0.6em 0 0;
+  font-size: 1em;
+  letter-spacing: 0.18em;
+  color: var(--paper);
+  animation: front-blink 1.8s ease-in-out infinite;
+}
+@keyframes front-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+.front-menu {
+  display: grid;
+  gap: 0.65em;
+  width: min(19em, 100%);
+  animation: front-rise 0.5s ease both;
+}
+@keyframes front-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+#ui .front-button {
+  padding: 0.7em 1.2em;
+  border: 1px solid rgba(239, 230, 214, 0.35);
+  border-radius: 999px;
+  background: rgba(23, 19, 28, 0.72);
+  font-size: 1.05em;
+  letter-spacing: 0.08em;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+#ui .front-button:hover,
+#ui .front-button:focus-visible {
+  border-color: var(--gold);
+  background: rgba(60, 40, 40, 0.85);
+}
+#ui .front-button.primary {
+  border-color: var(--gold);
+  background: rgba(120, 36, 40, 0.78);
+}
+#ui .front-button.quiet {
+  background: rgba(23, 19, 28, 0.5);
+  opacity: 0.85;
+}
+#ui .front-button.armed {
+  border-color: #d0574f;
+  color: #f1b5ae;
+}
+.front-saved {
+  margin: -0.3em 0 0.3em;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+@media (max-width: 720px), (max-aspect-ratio: 1/1) {
+  .front-art {
+    background-position: 22% 50%;
+  }
+  /* 세로 화면에서는 제목이 그림 아래쪽에 오므로, 글자가 읽히게 아래를 어둡게 깐다. */
+  .front-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 40%, rgba(16, 14, 30, 0.88) 72%);
+  }
+  .front-heading {
+    top: auto;
+    bottom: 5vh;
+    right: 50%;
+    transform: translateX(50%);
+    font-size: 14px;
+    width: min(22em, calc(100% - 32px));
+  }
+  .front-name {
+    font-size: 4.4em;
+  }
+}
+
+/* ---------- 설정 ---------- */
+.settings-screen {
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  background: rgba(12, 8, 18, 0.55);
+}
+.settings-card {
+  width: min(420px, calc(100% - 32px));
+  padding: 22px 26px 20px;
+  display: grid;
+  gap: 14px;
+}
+.settings-heading {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+}
+.settings-rows {
+  display: grid;
+  gap: 12px;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 2.4em;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.settings-slider {
+  width: 100%;
+  accent-color: var(--gold);
+}
+.settings-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.settings-toggle {
+  grid-column: 2 / 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-check {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gold);
+}
+.settings-note {
+  opacity: 0.6;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#ui .settings-button {
+  padding: 8px 16px;
+  border: 1px solid rgba(239, 230, 214, 0.35);
+  border-radius: 999px;
+  background: rgba(239, 230, 214, 0.06);
+  font-size: 14px;
+}
+#ui .settings-button.primary {
+  border-color: var(--gold);
+  background: rgba(201, 166, 107, 0.2);
+}
+
+/* ---------- 일시 정지 ---------- */
+#ui .pause-button {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 12;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(201, 166, 107, 0.45);
+  border-radius: 999px;
+  background: rgba(23, 19, 28, 0.72);
+}
+.pause-glyph {
+  width: 10px;
+  height: 12px;
+  border-left: 3px solid var(--paper);
+  border-right: 3px solid var(--paper);
+}
+.pause-button kbd {
+  margin: 0;
+}
+/* 시뮬레이터 알림이 오른쪽 위를 쓰면 그 아래로 비킨다. */
+body:has(.balance-badge:not([hidden])) #ui .pause-button {
+  top: 48px;
+}
+.pause-screen {
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  background: rgba(12, 8, 18, 0.6);
+  backdrop-filter: blur(2px);
+}
+.pause-screen.dim .pause-card {
+  visibility: hidden;
+}
+.pause-card {
+  width: min(320px, calc(100% - 32px));
+  padding: 24px 26px;
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.pause-heading {
+  margin: 0 0 8px;
+  font-size: 22px;
+  letter-spacing: 0.12em;
 }

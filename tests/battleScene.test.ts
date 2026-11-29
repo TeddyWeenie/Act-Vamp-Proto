@@ -101,6 +101,10 @@ class FakeImpact implements ImpactFeedback {
     const at = { x: target.position.x, z: target.position.z };
     this.lands.push({ target: target.combatant.name, at, report, from: { x: from.x, z: from.z } });
   }
+  readonly restores: { target: string; kind: string }[] = [];
+  restore(target: BattleActor, kind: string): void {
+    this.restores.push({ target: target.combatant.name, kind });
+  }
 }
 
 /** 탄을 쏘면 바로 닿는 가짜 효과. 쏜 자리와 닿을 자리를 적어 둔다. */
@@ -123,6 +127,14 @@ class FakeEffects implements BattleEffects {
   }
   toll(at: Readonly<Vec3>): void {
     this.tolls.push({ ...at });
+  }
+  readonly slashes: Vec3[] = [];
+  slash(at: Readonly<Vec3>): void {
+    this.slashes.push({ ...at });
+  }
+  readonly mends: string[] = [];
+  mend(_at: Readonly<Vec3>, kind: string): void {
+    this.mends.push(kind);
   }
 }
 

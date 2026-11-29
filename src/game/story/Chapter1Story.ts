@@ -33,6 +33,7 @@ import { FieldArena } from '../battle/Arena';
 import type { Performer } from '../battle/BattleActor';
 import { BattleScene } from '../battle/BattleScene';
 import { ImpactDirector } from '../battle/Impact';
+import { SoundingImpact } from '../../audio/SoundingImpact';
 import {
   BellSlam,
   BloodMoonThrust,
@@ -42,6 +43,7 @@ import {
   type StrikeStyle,
 } from '../battle/StrikeStyle';
 import type { Updatable } from '../capabilities';
+import type { Soundtrack } from '../../audio/Soundtrack';
 import { Escort } from '../control/Escort';
 import { ScriptedController } from '../control/ScriptedController';
 import { Trail } from '../control/TrailFollow';
@@ -60,6 +62,7 @@ import { JournalBook } from './JournalBook';
 import { JournalScene } from './JournalScene';
 import type { JourneyArchive } from './journey';
 import { ResultScene } from './ResultScene';
+import { ScoredScene } from './ScoredScene';
 import { StoryDirector, type ExploreListener } from './StoryDirector';
 import { TalkScene } from './TalkScene';
 import { TitleScene } from './TitleScene';
@@ -78,6 +81,7 @@ export class Chapter1Story implements Story, ExploreListener {
   private readonly campaign = new Campaign(HERO_SPECS, START_SUPPLIES, BATTLE_RULES);
   private escort: Escort | null = null;
   private village: StagedVillage | null = null;
+  private sound: Soundtrack | null = null;
   private readonly book = new JournalBook(this.campaign, new Chronicle(CHRONICLE), () => this.quest(), {
     people: PEOPLE,
     folk: TOWNSFOLK.map((folk) => ({ id: folk.id, ...folk.entry })),
@@ -95,6 +99,7 @@ export class Chapter1Story implements Story, ExploreListener {
 
   async stage(kit: StoryKit): Promise<Updatable> {
     const { world, hero, look, angle, space, art } = kit;
+    this.sound = kit.sound;
 
     const [fixtures, companionArt, foeArt, guardArt] = await Promise.all([
       Promise.all([ORIN, REACTOR].map((fixture) => art.still(fixture.image, fixture.height))),
@@ -106,7 +111,7 @@ export class Chapter1Story implements Story, ExploreListener {
 
     // 공격 방식: 근접형은 달려가서 때리고, 원거리형은 룬 탄을 쏜다.
     const styles: Readonly<Record<Reach, StrikeStyle>> = {
-      close: new CloseStrike(),
+      close: new CloseStrike(kit.effects),
       far: new CastStrike(kit.effects),
     };
     // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
@@ -158,7 +163,9 @@ export class Chapter1Story implements Story, ExploreListener {
         : companions.find((companion) => companion.id === member.id)!,
     );
 
-    const impact = new ImpactDirector(kit.effects, kit.freeze, kit.lens);
+    // 맞는 소리는 이펙트가, 쓰러지는 소리는 손맛 연출이 함께 낸다.
+    const { sound } = kit;
+    const impact = new SoundingImpact(new ImpactDirector(kit.effects, kit.freeze, kit.shaker), sound);
     const { dialogue, result, battle } = this.screens;
     const fight = (
       encounter: EncounterSpec,
@@ -166,38 +173,46 @@ export class Chapter1Story implements Story, ExploreListener {
       opening: string,
       won: () => StoryScene | null,
     ): StoryScene =>
-      new BattleScene(
-        {
-          campaign: this.campaign,
-          encounter,
-          cast: { allies, foes: cast },
-          ground: space,
-          sight: kit.sight,
-          shape: this.formation,
-          arena,
-          impact,
-          screen: battle,
-          projector: kit.lens,
-          opening,
-        },
-        (victory) => {
-          if (!victory) {
-            return new ResultScene(
-              result,
-              {
-                title: DEFEAT.title,
-                heading: DEFEAT.heading,
-                body: DEFEAT.body,
-                note: DEFEAT.note,
-                button: '다시 도전',
-              },
-              () => fight(encounter, cast, opening, won),
-            );
-          }
-          // 이긴 뒤의 여정을 저장한다(전투 중에는 저장하지 않는다).
-          this.recorder.save(this.campaign);
-          return won();
-        },
+      new ScoredScene(
+        new BattleScene(
+          {
+            campaign: this.campaign,
+            encounter,
+            cast: { allies, foes: cast },
+            ground: space,
+            sight: kit.sight,
+            shape: this.formation,
+            arena,
+            impact,
+            screen: battle,
+            projector: kit.lens,
+            opening,
+          },
+          (victory) => {
+            // 이기든 지든 알림음을 내고 음악은 잦아든다. 탐색으로 돌아가면 마을 곡이 다시 흐른다.
+            sound.cue(victory ? 'victory' : 'defeat');
+            sound.music(null);
+            if (!victory) {
+              return new ResultScene(
+                result,
+                {
+                  title: DEFEAT.title,
+                  heading: DEFEAT.heading,
+                  body: DEFEAT.body,
+                  note: DEFEAT.note,
+                  button: '다시 도전',
+                },
+                () => fight(encounter, cast, opening, won),
+              );
+            }
+            // 이긴 뒤의 여정을 저장한다(전투 중에는 저장하지 않는다).
+            this.recorder.save(this.campaign);
+            return won();
+          },
+        ),
+        sound,
+        encounter.enemies.some((enemy) => enemy.boss) ? 'boss' : 'battle',
+        'battleStart',
       );
 
     const firstBattle = (): StoryScene =>
@@ -217,6 +232,7 @@ export class Chapter1Story implements Story, ExploreListener {
 
     /** 제1장의 끝. 고른 길에 맞는 그림과 첫 문장을 보여 주고, 마을로 돌아가거나 수첩을 보거나 처음부터 다시 할 수 있다. */
     const ending = (): StoryScene => {
+      sound.music('ending');
       const choice = (this.campaign.choice ?? 'human') as Faction;
       const art = ENDING_ART[choice];
       return new EndingScene(
@@ -334,6 +350,7 @@ export class Chapter1Story implements Story, ExploreListener {
 
   /** 탐색으로 돌아올 때마다: 할 일 표시를 고치고, 동료가 합류한 뒤라면 다시 따라오게 한다. */
   exploring(): void {
+    this.sound?.music('town');
     this.screens.quest.show(this.quest());
     this.village?.refresh();
     if (this.campaign.stage >= 1) this.escort?.follow();

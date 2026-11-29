@@ -31,7 +31,7 @@ export interface SpriteSheet<Name extends string> {
 
 export type HeroClip = 'idle' | 'walk' | 'attack' | 'backIdle' | 'backWalk' | 'backAttack';
 
-const lucien = (file: string) => `/assets/sprites/lucien/${file}.png`;
+const lucien = (file: string) => `/assets/sprites/lucien/${file}.webp`;
 
 export const LUCIEN: SpriteSheet<HeroClip> = {
   height: 2.0,
@@ -82,7 +82,7 @@ export type CardinalClip =
   | 'rightAttack'
   | 'rightHurt';
 
-const lucienTop = (file: string) => `/assets/sprites/lucien-top/${file}.png`;
+const lucienTop = (file: string) => `/assets/sprites/lucien-top/${file}.webp`;
 
 const walkLoop = { frames: 6, fps: 9, loop: true } as const;
 const thrust = { frames: 6, fps: 12, loop: false } as const;

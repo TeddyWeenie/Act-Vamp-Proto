@@ -29,13 +29,15 @@ src/
     story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene, PassageScene, ForgeScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story), 대장간 조립(ForgeWing), 마을 주민·곁가지 전투 조립(VillageWing)
     battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena, StrikeStyle(공격 방식), ImpactDirector(타격감)
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
-  render/                  화면 표현: 카메라, 스프라이트, 모델 보관소
+  audio/                   소리: Soundtrack(약속), SoundSystem(WebAudio 효과음 + audio 요소 음악), 장식자(SoundingEffects, SoundingImpact, MusicHold), UiSounds
+  settings/                플레이어 설정: GameSettings(음량·흔들림, 브라우저에 저장), ShakeGate(흔들림 끄기)
+  render/                  화면 표현: 카메라, 스프라이트, 모델 보관소, fx/(이펙트 그림판 FxSheets)
     look.ts                화면 느낌의 약속(SceneLook)과 공통 뼈대(BaseLook)
     FlatLook.ts            기본 화면. 테두리 선 없이 텍스처 색을 그대로 쓴다(종이 오리기 화풍)
     InkLook.ts             비교용(?look=ink). 기본 화면에 건물 테두리 선만 더한다
     CartoonSceneLook.ts    카툰 화면. cartoon 모듈을 게임의 약속에 맞춰 잇는다
     cartoon/               카툰 렌더링 모듈(명암, 외곽선, 색 평탄화, 조명, 색 보정). 수치는 settings.ts
-  ui/                      HTML로 그리는 화면: 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내, 대장간 화면, 문을 지날 때의 막
+  ui/                      HTML로 그리는 화면: 첫 화면(FrontTitleView), 설정(SettingsView), 일시 정지(PauseView), 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내, 대장간 화면, 문을 지날 때의 막
 tests/                     단위 테스트
 ```
 
@@ -170,7 +172,7 @@ BaseLook (추상)
   2. 히트 스톱(`HitStop`): 월드의 시간만 0.03~0.13초 멈춥니다. 이야기와 카메라는 그대로 흐르고, 겹쳐 멈추면 가장 긴 것 하나만 지킵니다.
   3. 번쩍임과 넉백: 맞은 그림 위에 하얀 실루엣을 잠깐 겹치고(`SpriteView.flash`), 보이는 자리만 뒤로 밀었다가 종이처럼 흔들리며 돌아옵니다(`logic/recoil.ts`). 실제 자리는 그대로라 충돌·대형 계산과 다투지 않습니다.
   4. 화면 흔들림(`QuarterCamera.shake`): 배리어 파괴나 쓰러뜨린 한 방처럼 센 타격에만 씁니다. 자주 흔들면 어지럽고 오히려 덜 세 보이기 때문입니다.
-- 효과 그림은 파일 없이 캔버스에 직접 오려 그립니다. 별과 조각에는 짙은 테두리를 둘러 종이 오리기 화풍에 맞춥니다.
+- 효과 그림은 Higgsfield로 만든 종이 오리기 그림판(`public/assets/fx/*.webp`, 3×2칸 6장면)을 넘겨 보여 줍니다(`FxSheets`, `PaperEffects.Flipbook`). 월드 시간으로 넘기므로 히트 스톱 동안 함께 멈춥니다. 근접 공격이 맞는 순간에는 베기 자국(`slash`), 회복·배리어·방어에는 피어나는 그림(`mend`)이 뜹니다.
 - 공격 방식(`StrikeStyle`)은 사람마다 하나를 기본으로 갖고, 기술마다 따로 정할 수도 있습니다(`Performer.skills`). `BattleScene`은 내린 명령의 이름을 함께 넘기고 `BattleActor.styleFor`가 고릅니다. 전투 규칙은 건드리지 않고 보이는 것만 바뀝니다.
   - 리시엔의 혈월 찌르기(`BloodMoonThrust`): 달려가 찌르는 순간 대상 뒤로 붉은 초승달과 베인 자국이 뜨고, 제자리로 돌아온 뒤 대상에게서 붉은 기운이 리시엔에게 날아옵니다. 흡혈한 양은 리시엔 머리 위에 "흡혈 +N"으로 뜹니다.
   - 재의 종지기의 내려치기(`BellSlam`): 맞는 사람의 발밑에서 주황·잿빛 충격 고리가 퍼지고 불티가 튑니다.
@@ -274,3 +276,17 @@ BaseLook (추상)
   모두에게 반영하려면 「파일로 내보내기」로 받은 `balance.json`을 `src/data/balance.json` 자리에 넣습니다.
 - 새 플레이 방식은 `PartyPolicy`를 구현해 `PARTY_POLICIES`에 넣고, 새 기술의 계수는 `balance.json`과
   `balance/ui/fields.ts`(칸 이름)에 더합니다. 표의 모든 숫자가 화면에 한 번씩 나오는지는 `tests/balance.test.ts`가 확인합니다.
+
+## 소리, 첫 화면, 설정, 일시 정지
+
+- 소리는 `Soundtrack` 약속(`cue`, `music`)만 거칩니다. 이야기와 전투 연출은 소리를 모르고, 장식자가 같은 순간에 소리를 더합니다.
+  - `SoundingEffects`: 이펙트마다 효과음(맞음, 배리어, 깨짐, 룬 시전·명중, 혈월, 흡혈, 종 울림, 회복). 룬 탄은 `landed`가 처음 참으로 읽히는 순간 명중음을 냅니다.
+  - `SoundingImpact`: 쓰러뜨린 한 방에 쓰러지는 소리. `ScoredScene`: 전투가 시작될 때 전투곡(보스면 보스곡)과 시작음.
+  - `MusicHold`: 첫 화면이 떠 있는 동안 타이틀 곡을 틀고, 이야기가 바란 곡(마을)은 첫 화면을 닫을 때 틉니다.
+  - `UiSounds`: 단추를 누르면 고르는 소리, Esc는 물러나는 소리, 창이 떠 있을 때 메뉴 키는 넘김 소리.
+- 소리 파일과 크기는 `data/audio.ts`에 모여 있습니다. 같은 파일을 빠르기만 바꿔 다른 소리로 쓰기도 합니다(보상 = 높은 고르는 소리).
+- 브라우저는 처음 누르기 전에는 소리를 막습니다. 그래서 첫 화면은 "아무 키나 눌러 시작"으로 열고, 그 누름에서 소리를 엽니다.
+- 첫 화면(`FrontTitleView`)이 이어하기 화면(`TitleScreen`)도 맡습니다. 저장이 있으면 "이어서 하기"와 요약이 붙고, "새 여정"은 저장을 지우므로 두 번 눌러야 합니다. 첫 화면이 걷히기 전에는 게임 시간이 흐르지 않습니다(`Game.setPaused`). `?title=off`로 건너뛸 수 있습니다.
+- 일시 정지(`PauseView`): 오른쪽 위 단추, P, 또는 다른 창이 없을 때 Esc. 멈춘 동안 키는 메뉴만 받고, 음악은 낮아집니다.
+- 설정(`SettingsView`, `GameSettings`): 전체·음악·효과음 크기, 화면 흔들림, 전체 화면. 바꾸는 즉시 적용되고 브라우저에 남습니다(`nocturne.settings.v1`).
+- 키를 받는 순서: 설정 → 일시 정지 → 첫 화면이 창 전체의 캡처 단계에서 먼저 받고, 자기 것이면 뒤로 넘기지 않습니다.

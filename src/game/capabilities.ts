@@ -174,6 +174,9 @@ export interface ScreenShaker {
 /** 맞은 자리에서 튀는 것의 종류: 몸에 맞음, 배리어에 맞음, 배리어가 깨짐, 막아 냄, 룬 탄이 터짐. */
 export type BurstKind = 'flesh' | 'barrier' | 'shatter' | 'guard' | 'rune';
 
+/** 회복 효과의 모양. 흡혈은 drain이 따로 보여 준다. */
+export type MendEffect = 'hp' | 'barrier' | 'guard';
+
 /** 날아가는 탄 하나. 닿으면 landed가 참이 된다. */
 export interface Flight {
   readonly landed: boolean;
@@ -191,4 +194,8 @@ export interface BattleEffects {
   drain(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight;
   /** 종지기의 철퇴가 땅을 내리친 자리(at, 발밑 높이)에서 잿빛 충격 고리가 퍼지고 불티가 튄다. */
   toll(at: Readonly<Vec3>): void;
+  /** 근접 공격이 맞는 순간의 베기 자국. away는 휘두른 쪽(맞은 쪽 - 때린 쪽)이다. */
+  slash(at: Readonly<Vec3>, away: Readonly<Vec2>): void;
+  /** at(가슴 높이)에서 회복·배리어·방어 효과가 피어난다. */
+  mend(at: Readonly<Vec3>, kind: MendEffect): void;
 }

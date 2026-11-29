@@ -85,7 +85,13 @@ export class ForgeWing {
       ),
     );
     const smithy = new Smithy(lead);
-    const counter = new ForgeCounter(this.campaign, new Forge(FORGE_RULES), smithy);
+    const counter = new ForgeCounter(this.campaign, new Forge(FORGE_RULES), {
+      // 강화가 되면 대장장이가 망치를 내리치고 쇠 울리는 소리가 난다.
+      hammer: () => {
+        smithy.hammer();
+        kit.sound.cue('forge');
+      },
+    });
     const { dialogue, curtain, forge } = this.screens;
 
     const cross = (

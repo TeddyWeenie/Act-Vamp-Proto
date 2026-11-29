@@ -103,7 +103,8 @@ export class PiercingDrain extends Command {
     const drained = Math.round(dealt.hp * this.drainRatio);
     actor.heal(drained);
     // 빨아들인 만큼을 화면에 보여 준다. 수치는 위의 회복이 이미 바꿨다.
-    if (drained > 0) context.events.push({ type: 'heal', target: actor.id, text: `흡혈 +${drained}` });
+    if (drained > 0)
+      context.events.push({ type: 'heal', target: actor.id, text: `흡혈 +${drained}`, mend: 'drain' });
   }
 }
 
@@ -170,7 +171,7 @@ export class RallyBarrier extends Command {
     for (const member of context.party) {
       if (!member.alive) continue;
       member.shield(this.amount);
-      context.events.push({ type: 'heal', target: member.id, text: '배리어 회복' });
+      context.events.push({ type: 'heal', target: member.id, text: '배리어 회복', mend: 'barrier' });
     }
     if (this.selfGuard) context.actor.brace();
   }
@@ -190,7 +191,7 @@ export class Mend extends Command {
   perform(context: CommandContext): void {
     const target = mostHurt(context.party);
     target.heal(this.amount);
-    context.events.push({ type: 'heal', target: target.id, text: `+${this.amount} HP` });
+    context.events.push({ type: 'heal', target: target.id, text: `+${this.amount} HP`, mend: 'hp' });
   }
 }
 
@@ -212,7 +213,7 @@ export class Guard extends Command {
   perform(context: CommandContext): void {
     context.actor.brace();
     context.actor.shield(this.barrier);
-    context.events.push({ type: 'heal', target: context.actor.id, text: '방어' });
+    context.events.push({ type: 'heal', target: context.actor.id, text: '방어', mend: 'guard' });
   }
 }
 
@@ -230,6 +231,6 @@ export class Potion extends Command {
     context.supplies.usePotion();
     const target = mostHurt(context.party);
     target.heal(this.amount);
-    context.events.push({ type: 'heal', target: target.id, text: `+${this.amount} HP` });
+    context.events.push({ type: 'heal', target: target.id, text: `+${this.amount} HP`, mend: 'hp' });
   }
 }
