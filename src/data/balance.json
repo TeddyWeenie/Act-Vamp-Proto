@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "rules": {
+    "battle": {
+      "gaugeRate": 1.5,
+      "gaugeFull": 100,
+      "barrierRegen": 0.7,
+      "partyStartAp": 55,
+      "partyStartStep": 12
+    },
+    "damage": {
+      "guardRatio": 0.5,
+      "breakerRatio": 2.6,
+      "breakDelay": 28
+    },
+    "growth": {
+      "weaponStep": 4,
+      "armorStep": 8,
+      "heavyAtk": 7,
+      "heavySpd": 3,
+      "xpPerLevel": 80,
+      "perLevel": { "hp": 16, "bp": 5, "mp": 5, "atk": 3, "mag": 3, "def": 1, "spd": 1 }
+    },
+    "choice": {
+      "potions": 2,
+      "barrier": 8,
+      "gold": 60
+    }
+  },
+  "heroes": {
+    "vampire": {
+      "hp": 112,
+      "bp": 40,
+      "mp": 38,
+      "atk": 22,
+      "mag": 25,
+      "def": 6,
+      "spd": 19,
+      "attack": { "mpGain": 3 },
+      "skill": { "cost": 9, "attackRatio": 0.6, "drainRatio": 0.4 },
+      "support": { "cost": 12, "amount": 20 },
+      "guard": { "barrier": 15 },
+      "potion": { "amount": 45 }
+    },
+    "wolf": {
+      "hp": 155,
+      "bp": 58,
+      "mp": 27,
+      "atk": 29,
+      "mag": 12,
+      "def": 10,
+      "spd": 13,
+      "attack": { "mpGain": 3 },
+      "skill": { "cost": 8, "bonus": 8 },
+      "support": { "cost": 10, "amount": 16 },
+      "guard": { "barrier": 15 },
+      "potion": { "amount": 45 }
+    },
+    "human": {
+      "hp": 104,
+      "bp": 34,
+      "mp": 52,
+      "atk": 18,
+      "mag": 31,
+      "def": 5,
+      "spd": 16,
+      "attack": { "mpGain": 3 },
+      "skill": { "cost": 10, "magicRatio": 1.25, "weaponBonus": 3, "gaugeDelay": 15 },
+      "support": { "cost": 12, "amount": 48 },
+      "guard": { "barrier": 15 },
+      "potion": { "amount": 45 }
+    }
+  },
+  "encounters": {
+    "sentinels": {
+      "enemies": {
+        "e0": { "hp": 90, "bp": 35, "atk": 22, "def": 4, "spd": 11, "startAp": 12 },
+        "e1": { "hp": 70, "bp": 22, "atk": 20, "def": 3, "spd": 14, "startAp": 0 }
+      },
+      "reward": { "gold": 120, "shards": 4, "potions": 2, "xp": 100 }
+    },
+    "bellkeeper": {
+      "enemies": {
+        "e0": { "hp": 275, "bp": 95, "atk": 32, "def": 8, "spd": 15, "startAp": 5 },
+        "e1": { "hp": 98, "bp": 36, "atk": 23, "def": 4, "spd": 11, "startAp": 0 }
+      },
+      "reward": { "gold": 220, "shards": 6, "potions": 2, "xp": 150 }
+    }
+  },
+  "supplies": { "gold": 180, "shards": 5, "potions": 5 }
+}

@@ -2,7 +2,12 @@
 // 3D 프로토타입(docs/archive/game-3d-prototype.mjs.txt)의 원문을 그대로 옮긴 것이다.
 // 문장을 고칠 때는 docs/GAME-DESIGN.md도 함께 고친다.
 
+import { ACTIVE_BALANCE } from '../balance/BalanceStore';
+
 export type Faction = 'vampire' | 'wolf' | 'human';
+
+/** 첫 선택의 보탬. 숫자는 수치 표(balance.json)에서 와서, 시뮬레이터에서 고치면 선택지 문구도 바뀐다. */
+const BONUS = ACTIVE_BALANCE.rules.choice;
 
 export interface Choice {
   id: Faction;
@@ -56,9 +61,9 @@ export const INTRO: Line[] = [
     name: '에다 · 룬 기공사',
     text: '고장 난 게 아니에요. 누군가 안전장치를 거꾸로 돌렸어요. 먼저 누구의 지원을 받을지 결정해요.',
     choices: [
-      { id: 'human', text: '주민을 먼저 대피시킨다', effect: '인간 신뢰 +1 · 회복약 +2' },
-      { id: 'wolf', text: '군단과 방호선을 세운다', effect: '늑대인간 신뢰 +1 · 전원 BP +8' },
-      { id: 'vampire', text: '귀족의 계약을 조사한다', effect: '뱀파이어 신뢰 +1 · 은화 +60' },
+      { id: 'human', text: '주민을 먼저 대피시킨다', effect: `인간 신뢰 +1 · 회복약 +${BONUS.potions}` },
+      { id: 'wolf', text: '군단과 방호선을 세운다', effect: `늑대인간 신뢰 +1 · 전원 BP +${BONUS.barrier}` },
+      { id: 'vampire', text: '귀족의 계약을 조사한다', effect: `뱀파이어 신뢰 +1 · 은화 +${BONUS.gold}` },
     ],
   },
 ];

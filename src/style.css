@@ -876,3 +876,39 @@ body.in-battle::after {
     font-size: 15px;
   }
 }
+
+/* 시뮬레이터에서 적용한 시험 전투 수치로 도는 중이라는 알림(BalanceBadge) */
+.balance-badge {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(23, 19, 28, 0.82);
+  border: 1px solid rgba(201, 166, 107, 0.5);
+  color: var(--paper);
+}
+.balance-badge[hidden] {
+  display: none;
+}
+.balance-badge a {
+  color: var(--gold);
+}
+.balance-badge button {
+  display: none;
+  font: inherit;
+  color: var(--ink);
+  background: var(--gold);
+  border: 0;
+  border-radius: 999px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.balance-badge.stale button {
+  display: inline-block;
+}

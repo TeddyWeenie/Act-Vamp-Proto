@@ -22,6 +22,9 @@ npm run dev      # http://localhost:5173
 | `npm run build`     | 타입 검사 후 `dist/`에 빌드 |
 | `npm run preview`   | 빌드 결과 미리 보기         |
 
+전투 수치는 `src/data/balance.json` 한 파일에 있고, `/balance` 주소(개발 서버에서는 http://localhost:5173/balance.html)의
+전투 밸런스 시뮬레이터에서 고치고 반복 전투로 시험한 뒤 「게임에 적용」할 수 있습니다. 자세한 내용은 `docs/ARCHITECTURE.md`.
+
 ## 조작
 
 - `W` `A` `S` `D` 또는 방향키, 바닥 클릭: 이동

@@ -17,7 +17,7 @@ import {
   SENTINELS,
 } from '../../data/chapter1Scene';
 import { ENCOUNTERS } from '../../data/encounters';
-import { HERO_SPECS, START_SUPPLIES } from '../../data/party';
+import { BATTLE_RULES, HERO_SPECS, START_SUPPLIES } from '../../data/party';
 import { Campaign } from '../../story/Campaign';
 import { FieldArena } from '../battle/Arena';
 import type { Performer } from '../battle/BattleActor';
@@ -49,7 +49,7 @@ import type { Story, StoryKit, StoryScreens } from './Story';
  * 이 클래스는 그것들을 인물·자리·장면 객체로 엮기만 한다.
  */
 export class Chapter1Story implements Story, ExploreListener {
-  private readonly campaign = new Campaign(HERO_SPECS, START_SUPPLIES);
+  private readonly campaign = new Campaign(HERO_SPECS, START_SUPPLIES, BATTLE_RULES);
   private escort: Escort | null = null;
 
   constructor(
