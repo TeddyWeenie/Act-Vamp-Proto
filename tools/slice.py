@@ -69,6 +69,9 @@ def main():
     planted  pin the lowest foot instead, for moves where one foot stays put while the body travels
              (lunges seen from behind). Needs a wider cell: pass e.g. 768.
     head     centre the head. box: centre the bounding box.
+    pivot    for walk and run cycles: put the torso's centre of mass on the cell's centre line and keep each
+             frame's height from the source row (one shared ground line), so the body neither slides
+             sideways nor hops when legs, hair or coat change shape.
 
     foot margin  cell pixels kept below the feet (default 24). Pass a larger value when something thin
                  hangs below the feet, such as a sword thrust toward the camera: the feet are then found
@@ -125,6 +128,16 @@ def main():
         wide = np.where(sub.sum(axis=1) >= 28)[0]
         return int(wide[-1]) + 1
     feet = [foot_row(i) for i in range(len(boxes))]
+    if anchor == 'pivot':
+        # Source alignment: every frame keeps its height from the generated row (one shared ground line),
+        # so a frame with both feet in the air stays up instead of being dropped onto the floor.
+        # Each row of the sheet has its own ground line.
+        grounds = [max(b[3] for b in boxes[r * cols:(r + 1) * cols]) for r in range(len(boxes) // cols)]
+        feet = [grounds[i // cols] - b[1] for i, b in enumerate(boxes)]
+        # Rows are drawn separately, so match their average head height to the first row's: the cycle
+        # then does not jump when it wraps from one row to the next.
+        mean = lambda r: sum(feet[r * cols:(r + 1) * cols]) / cols
+        feet = [f + mean(0) - mean(i // cols) for i, f in enumerate(feet)]
     # horizontal extent around anchor
     anchors = []
     for i, b in enumerate(boxes):
@@ -133,6 +146,11 @@ def main():
             part = sub[int(h * 0.88):h]
         elif anchor == 'head':
             part = sub[:int(h * 0.35)]
+        elif anchor == 'pivot':
+            # Pivot = centre of mass of the torso band (hips to chest). Legs, streaming hair and a trailing
+            # coat change the box every frame; the torso does not, so frames stay put around it.
+            hh = sub.shape[0]; band = sub[int(hh * 0.42):int(hh * 0.62)]
+            xs = np.nonzero(band)[1]; anchors.append(b[0] + float(xs.mean())); continue
         else:
             part = None
         if anchor == 'planted': ax = lowest_foot_x(sub, b[0])

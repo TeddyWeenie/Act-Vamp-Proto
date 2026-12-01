@@ -21,6 +21,7 @@ class FakeSprite implements SpriteAnimator<HeroClip> {
     this.clip = clip;
     if (restart) this.restarts++;
   }
+  setOpacity(): void {}
   faceLeft(left: boolean): void {
     this.left = left;
   }

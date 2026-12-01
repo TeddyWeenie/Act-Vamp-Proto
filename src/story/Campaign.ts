@@ -1,3 +1,4 @@
+import { DEFAULT_BALANCE, type RuleSheet } from '../balance/BalanceSheet';
 import { Battle } from '../battle/Battle';
 import { Enemy } from '../battle/Enemy';
 import { PartyMember, type HeroSpec, type MemberState } from '../battle/PartyMember';
@@ -15,14 +16,10 @@ export interface CampaignState {
   readonly marks?: readonly string[];
 }
 
-/** 첫 선택이 주는 보탬. */
-const CHOICE_POTIONS = 2;
-const CHOICE_BARRIER = 8;
-const CHOICE_GOLD = 60;
-
 /**
  * 한 번의 여정: 일행, 물자, 진행 단계, 첫 선택을 맡는다.
  * 전투를 열고 보상을 나눠 주는 일도 여기서 하므로, 화면 쪽은 수치를 직접 만지지 않는다.
+ * 전투 규칙과 성장, 첫 선택의 보탬은 수치 표(RuleSheet)에서 받아 일행과 전투에 나눠 준다.
  */
 export class Campaign {
   readonly party: readonly PartyMember[];
@@ -31,8 +28,12 @@ export class Campaign {
   private choiceValue: Faction | null = null;
   private readonly marks = new Set<string>();
 
-  constructor(heroes: readonly HeroSpec[], supplies: SuppliesState) {
-    this.party = heroes.map((spec) => new PartyMember(spec));
+  constructor(
+    heroes: readonly HeroSpec[],
+    supplies: SuppliesState,
+    private readonly rules: RuleSheet = DEFAULT_BALANCE.rules,
+  ) {
+    this.party = heroes.map((spec) => new PartyMember(spec, rules.growth, rules.damage));
     this.supplies = new Supplies(supplies);
   }
 
@@ -50,9 +51,10 @@ export class Campaign {
     if (this.stageValue !== 0) return false;
     this.choiceValue = faction;
     this.stageValue = 1;
-    if (faction === 'human') this.supplies.add({ potions: CHOICE_POTIONS });
-    if (faction === 'wolf') for (const member of this.party) member.fortify(CHOICE_BARRIER);
-    if (faction === 'vampire') this.supplies.add({ gold: CHOICE_GOLD });
+    const bonus = this.rules.choice;
+    if (faction === 'human') this.supplies.add({ potions: bonus.potions });
+    if (faction === 'wolf') for (const member of this.party) member.fortify(bonus.barrier);
+    if (faction === 'vampire') this.supplies.add({ gold: bonus.gold });
     return true;
   }
 
@@ -72,8 +74,9 @@ export class Campaign {
   engage(encounter: EncounterSpec): Battle {
     return new Battle(
       this.party,
-      encounter.enemies.map((spec) => new Enemy(spec)),
+      encounter.enemies.map((spec) => new Enemy(spec, this.rules.damage)),
       this.supplies,
+      this.rules.battle,
     );
   }
 

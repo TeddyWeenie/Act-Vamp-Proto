@@ -1,3 +1,5 @@
+import { DEFAULT_BALANCE, type DamageRules } from '../balance/BalanceSheet';
+
 /** 피해가 들어가는 방식. 보통은 배리어부터, 관통은 생명력으로 바로, 파쇄는 배리어만 크게 깎는다. */
 export type DamageKind = 'normal' | 'pierce' | 'breaker';
 
@@ -17,16 +19,10 @@ export interface Vitals {
   readonly def: number;
 }
 
-/** 방어 중 피해 감소율. */
-const GUARD_RATIO = 0.5;
-/** 파쇄가 배리어에 주는 배율. */
-const BREAKER_RATIO = 2.6;
-/** 배리어가 깨질 때 밀리는 행동 게이지. */
-const BREAK_DELAY = 28;
-
 /**
  * 전투에 서는 모든 것의 공통 뼈대: 생명력(HP), 배리어(BP), 행동 게이지(AP), 방어 자세.
  * 수치는 밖에서 직접 고치지 못하고, 피해·회복·게이지 같은 행동으로만 바뀐다.
+ * 방어·파쇄·배리어 파괴의 배율은 수치 표(DamageRules)에서 받는다.
  * 아군과 적은 이 클래스를 이어받아 자기 능력치와 배리어 한도만 더한다.
  */
 export abstract class Combatant {
@@ -42,6 +38,7 @@ export abstract class Combatant {
     private defValue: number,
     hp: number,
     bp: number,
+    private readonly damageRules: DamageRules = DEFAULT_BALANCE.rules.damage,
   ) {
     this.hpValue = hp;
     this.bpValue = bp;
@@ -81,11 +78,11 @@ export abstract class Combatant {
   /** 행동 게이지가 차는 빠르기(민첩). */
   abstract get speed(): number;
 
-  /** 피해를 받는다. 방어 중이면 절반으로 줄고 방어가 풀린다. */
+  /** 피해를 받는다. 방어 중이면 줄어들고(기본 절반) 방어가 풀린다. */
   takeDamage(raw: number, kind: DamageKind = 'normal'): DamageResult {
     let amount = Math.max(1, Math.round(raw));
     if (this.guardUp) {
-      amount = Math.round(amount * GUARD_RATIO);
+      amount = Math.round(amount * this.damageRules.guardRatio);
       this.guardUp = false;
     }
     const before = this.bpValue;
@@ -93,7 +90,7 @@ export abstract class Combatant {
     let health = 0;
     if (kind !== 'pierce' && this.bpValue > 0) {
       const breaker = kind === 'breaker';
-      shield = Math.min(this.bpValue, breaker ? Math.round(amount * BREAKER_RATIO) : amount);
+      shield = Math.min(this.bpValue, breaker ? Math.round(amount * this.damageRules.breakerRatio) : amount);
       this.bpValue -= shield;
       if (!breaker) health = Math.max(0, amount - shield);
     } else {
@@ -101,7 +98,7 @@ export abstract class Combatant {
     }
     this.hpValue = Math.max(0, this.hpValue - health);
     const broken = before > 0 && this.bpValue === 0;
-    if (broken) this.delay(BREAK_DELAY);
+    if (broken) this.delay(this.damageRules.breakDelay);
     return { hp: health, bp: shield, broken };
   }
 

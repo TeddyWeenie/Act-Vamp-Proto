@@ -49,6 +49,8 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
   private time = 0;
   private left = false;
   private shownFrame = -1;
+  /** 옅게 할 재질과 그 원래 불투명도(그림, 발밑 그림자). 번쩍임 재질은 따로 다룬다. */
+  private readonly fadeable: { material: { opacity: number; transparent: boolean }; base: number }[] = [];
 
   constructor(
     private readonly sheet: SpriteSheet<Name>,
@@ -76,6 +78,11 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
     this.mesh.add(this.glow);
 
     this.root.add(look.footShadow(sheet.height));
+    this.root.traverse((node) => {
+      if (node === this.glow || !(node instanceof Mesh)) return;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      for (const material of materials) this.fadeable.push({ material, base: material.opacity });
+    });
 
     this.apply();
   }
@@ -103,6 +110,13 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
     this.left = left;
     this.shownFrame = -1;
     this.apply();
+  }
+
+  setOpacity(opacity: number): void {
+    for (const { material, base } of this.fadeable) {
+      material.opacity = base * opacity;
+      material.transparent = true;
+    }
   }
 
   setPosition(x: number, z: number, height: number): void {

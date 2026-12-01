@@ -231,6 +231,7 @@ export class BattleScene implements StoryScene, BattleOrders {
             if (target) {
               target.refresh();
               this.float(target, event.text, 'heal');
+              this.setup.impact.restore(target, event.mend);
             }
             return SUPPORT_SECONDS;
           });
@@ -274,6 +275,12 @@ export class BattleScene implements StoryScene, BattleOrders {
         if (target) this.land(target, hit, attacker);
         return last ? IMPACT_SECONDS : CHAIN_SECONDS;
       });
+    });
+    // 쓰러진 적은 넉백과 번쩍임을 다 보여 준 뒤, 때린 쪽이 돌아가는 동안 찢어져 흩어진다.
+    const felled = [...new Set(targets)].filter((target): target is FoeActor => target instanceof FoeActor);
+    this.beats.push(() => {
+      for (const foe of felled) if (!foe.combatant.alive) this.setup.impact.dissolve(foe);
+      return 0;
     });
     if (attacker) this.beats.push(...attacker.styleFor(command).followThrough(attacker));
     this.beats.push(() => {

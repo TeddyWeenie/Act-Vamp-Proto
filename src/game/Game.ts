@@ -16,6 +16,7 @@ const MAX_FRAME_SECONDS = 0.05;
 export class Game {
   private lastTime = 0;
   private running = false;
+  private paused = false;
 
   constructor(
     private readonly renderer: WebGLRenderer,
@@ -43,6 +44,11 @@ export class Game {
     this.running = false;
   }
 
+  /** 멈춰 두면 화면은 그대로 그리되 시간은 흐르지 않는다(일시 정지, 첫 화면). */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+
   private readonly frame = (now: number): void => {
     if (!this.running) return;
     const dt = Math.min(MAX_FRAME_SECONDS, (now - this.lastTime) / 1000);
@@ -54,6 +60,7 @@ export class Game {
   };
 
   private update(dt: number): void {
+    if (this.paused) return;
     const wheel = this.zoom.takeWheel();
     if (wheel) this.view.zoom(wheel * ZOOM_STEP);
     this.world.update(dt);

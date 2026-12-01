@@ -5,7 +5,7 @@ import type { CommandId } from '../src/battle/commands';
 import { ENCOUNTERS, type EncounterSpec } from '../src/data/encounters';
 import { HERO_SPECS, START_SUPPLIES } from '../src/data/party';
 import type { Arena } from '../src/game/battle/Arena';
-import type { BattleActor, Performer } from '../src/game/battle/BattleActor';
+import type { BattleActor, FoeActor, Performer } from '../src/game/battle/BattleActor';
 import { BattleScene } from '../src/game/battle/BattleScene';
 import type { HitReport, ImpactFeedback } from '../src/game/battle/Impact';
 import {
@@ -24,27 +24,34 @@ import type { Footprint } from '../src/game/logic/movement';
 import type { Vec2, Vec3 } from '../src/game/logic/view';
 import type { BattleOrders, BattleScreen, Standing } from '../src/game/story/screens';
 import { CollisionMap } from '../src/game/systems/CollisionMap';
-import type { Pose } from '../src/game/states/characterStates';
+import type { FigureClip } from '../src/data/sprites';
 import { Campaign } from '../src/story/Campaign';
 
 /** 그림 없이 자세만 기억하는 가짜 동작 그림. 공격은 0.3초 뒤에 끝난다. */
-class FakeSprite implements SpriteAnimator<Pose> {
+class FakeSprite implements SpriteAnimator<FigureClip> {
   flashes = 0;
   flash(): void {
     this.flashes++;
   }
   readonly root = new Group();
-  clip: Pose = 'idle';
+  clip: FigureClip = 'idle';
+  /** 지금까지 보여 준 그림 이름. */
+  readonly played = new Set<FigureClip>();
   private time = 0;
   get finished(): boolean {
     return this.clip === 'attack' && this.time >= 0.3;
   }
-  play(clip: Pose, restart = false): void {
+  play(clip: FigureClip, restart = false): void {
+    this.played.add(clip);
     if (clip === this.clip && !restart) return;
     this.clip = clip;
     this.time = 0;
   }
   faceLeft(): void {}
+  opacity = 1;
+  setOpacity(opacity: number): void {
+    this.opacity = opacity;
+  }
   setPosition(x: number, z: number, height: number): void {
     this.root.position.set(x, height, z);
   }
@@ -101,6 +108,15 @@ class FakeImpact implements ImpactFeedback {
     const at = { x: target.position.x, z: target.position.z };
     this.lands.push({ target: target.combatant.name, at, report, from: { x: from.x, z: from.z } });
   }
+  readonly restores: { target: string; kind: string }[] = [];
+  restore(target: BattleActor, kind: string): void {
+    this.restores.push({ target: target.combatant.name, kind });
+  }
+  readonly dissolves: string[] = [];
+  dissolve(target: FoeActor): void {
+    this.dissolves.push(target.combatant.name);
+    target.fallAway();
+  }
 }
 
 /** 탄을 쏘면 바로 닿는 가짜 효과. 쏜 자리와 닿을 자리를 적어 둔다. */
@@ -124,6 +140,15 @@ class FakeEffects implements BattleEffects {
   toll(at: Readonly<Vec3>): void {
     this.tolls.push({ ...at });
   }
+  readonly slashes: Vec3[] = [];
+  slash(at: Readonly<Vec3>): void {
+    this.slashes.push({ ...at });
+  }
+  readonly mends: string[] = [];
+  mend(_at: Readonly<Vec3>, kind: string): void {
+    this.mends.push(kind);
+  }
+  vanish(): void {}
 }
 
 /** 장면의 x를 화면 가로로, 높이를 화면 세로로 옮기는 가짜 카메라. */
@@ -289,7 +314,7 @@ describe('그 자리에서 벌어지는 전투 장면', () => {
   });
 
   it('고유 기술을 쓰면 이기고, 보상을 받고, 쓰러진 적은 사라진다', () => {
-    const { scene, screen, arena, campaign, foes, outcomes, run } = stage();
+    const { scene, screen, arena, campaign, foes, outcomes, run, impact } = stage();
     scene.begin();
     run(600, () => 'skill');
     expect(scene.finished).toBe(true);
@@ -298,6 +323,10 @@ describe('그 자리에서 벌어지는 전투 장면', () => {
     expect(campaign.stage).toBe(2);
     expect(campaign.supplies.gold).toBe(START_SUPPLIES.gold + ENCOUNTERS.sentinels.reward.gold);
     expect(foes.every((foe) => !foe.body.root.visible)).toBe(true);
+    // 쓰러진 적은 저마다 한 번씩 찢어져 흩어진다.
+    expect([...impact.dissolves].sort()).toEqual(
+      foes.map((_, i) => ENCOUNTERS.sentinels.enemies[i]!.name).sort(),
+    );
     expect(screen.opened).toBe(false);
     expect(arena.closed).toBe(true);
   });
@@ -345,6 +374,35 @@ describe('그 자리에서 벌어지는 전투 장면', () => {
     expect(allies[0]!.body.position.x).toBeCloseTo(home.x, 1);
     expect(allies[0]!.body.position.z).toBeCloseTo(home.z, 1);
     expect(allies[0]!.body.facing.left).toBe(false);
+  });
+
+  it('달려들고 돌아올 때는 걷기가 아니라 달리기 그림을 쓴다', () => {
+    const { scene, screen, allies, impact, run } = stage();
+    scene.begin();
+    run(20);
+    const sprite = (allies[0]!.body as unknown as { sprite: FakeSprite }).sprite;
+    sprite.played.clear();
+    screen.orders!.command('attack');
+    for (let t = 0; t < 3 && impact.lands.length === 0; t += DT) run(DT);
+    expect(sprite.played.has('run')).toBe(true);
+    expect(sprite.played.has('walk')).toBe(false);
+  });
+
+  it('쓰러진 적은 맞는 순간 바로 사라지지 않고, 구겨지며 옅어진 뒤에 사라진다', () => {
+    const { scene, foes, impact, run } = stage();
+    scene.begin();
+    for (let t = 0; t < 600 && impact.dissolves.length === 0; t += DT) run(DT, () => 'skill');
+    const name = impact.dissolves[0]!;
+    const foe = foes.find((_, i) => ENCOUNTERS.sentinels.enemies[i]!.name === name)!;
+    const sprite = (foe.body as unknown as { sprite: FakeSprite }).sprite;
+    // 흩어지기 시작한 순간에는 아직 보인다.
+    expect(foe.body.root.visible).toBe(true);
+    run(0.3);
+    expect(foe.body.root.visible).toBe(true);
+    expect(sprite.opacity).toBeLessThan(1);
+    expect(foe.body.root.scale.y).toBeLessThan(1);
+    run(0.5);
+    expect(foe.body.root.visible).toBe(false);
   });
 
   it('원거리형은 제자리에서 탄을 쏘고, 탄이 닿은 뒤에 맞는다', () => {

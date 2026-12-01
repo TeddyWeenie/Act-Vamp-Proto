@@ -1,6 +1,7 @@
 import type { BattleEffects, BurstKind, ScreenShaker, TimeFreeze } from '../capabilities';
 import type { Vec2 } from '../logic/view';
-import type { BattleActor } from './BattleActor';
+import type { MendKind } from '../../battle/events';
+import type { BattleActor, FoeActor } from './BattleActor';
 
 /** 한 번 맞은 결과. 전투 규칙의 hit 일에 맞은 쪽이 쓰러졌는지를 더한 것이다. */
 export interface HitReport {
@@ -52,6 +53,10 @@ export function burstFor(report: HitReport): BurstKind {
 /** 맞는 순간을 보여 주는 것. 전투 장면은 어떻게 보여 주는지 모르고 이것에 맡긴다. */
 export interface ImpactFeedback {
   land(target: BattleActor, report: HitReport, from: Readonly<Vec2>): void;
+  /** 회복·배리어·방어가 찬 순간. 흡혈은 흡혈 연출이 따로 보여 준다. */
+  restore(target: BattleActor, kind: MendKind): void;
+  /** 쓰러진 적이 찢어진 종이로 흩어지며 사라진다. 맞는 순간의 넉백과 번쩍임이 끝난 뒤에 부른다. */
+  dissolve(target: FoeActor): void;
 }
 
 /**
@@ -72,5 +77,14 @@ export class ImpactDirector implements ImpactFeedback {
     this.clock.freeze(feel.stop);
     target.flinch(away, feel.push, feel.flash);
     if (feel.shake > 0) this.shaker.shake(feel.shake);
+  }
+
+  restore(target: BattleActor, kind: MendKind): void {
+    if (kind !== 'drain') this.effects.mend(target.chest, kind);
+  }
+
+  dissolve(target: FoeActor): void {
+    this.effects.vanish(target.chest, target.height);
+    target.fallAway();
   }
 }

@@ -20,6 +20,8 @@ const CLIPS: Readonly<Record<Stance, DirectionClips>> = {
   attack: { front: 'frontAttack', back: 'backAttack', left: 'leftAttack', right: 'rightAttack' },
   // 맞는 그림은 전투에서 서는 방향(오른쪽, 적 쪽)만 그렸다. 다른 방향에서는 움찔하지 않는다(winces).
   hurt: { front: 'frontIdle', back: 'backIdle', left: 'leftIdle', right: 'rightHurt' },
+  // 달리기는 전투에서 맞은편으로 달려들고 돌아올 때만 쓰므로 옆모습만 그렸다. 앞뒤로 달릴 때는 걷기 그림이다.
+  run: { front: 'frontWalk', back: 'backWalk', left: 'leftRun', right: 'rightRun' },
 };
 
 /**

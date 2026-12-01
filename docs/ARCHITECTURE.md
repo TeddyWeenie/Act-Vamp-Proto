@@ -8,11 +8,12 @@
 ```
 src/
   main.ts                  시작점. 화면(DOM)과 이야기를 만들어 GameFactory에 넘기고 게임을 실행한다
+  balance/                 전투 수치 표(BalanceSheet), 저장(BalanceStore), 시뮬레이터 엔진(sim/)과 화면(ui/, /balance 주소)
   battle/                  전투 규칙: Combatant(아군 PartyMember, 적 Enemy), Command(기술), Battle(한 판의 진행), Supplies
   story/                   이야기의 수치와 진행: Campaign(일행, 물자, 단계, 야영), Conversation(대화 한 묶음)
   progress/                전투 밖의 성장과 기록: Forge(장비 강화·무기 바꿔 들기), SaveCodec(저장 글자 ↔ 상태, 검증), SaveSlot(저장·이어하기), SaveStore(저장소 약속과 구현)
   core/rules.js            3D 프로토타입의 전투 규칙 원본. 새 클래스와 결과가 같은지 견주는 기준으로 남겨 둔다
-  data/                    바꿔 끼우는 내용: 대사, 스프라이트 표, 마을 배치, 캐릭터 수치, 전투 구성, 장면 배치
+  data/                    바꿔 끼우는 내용: 대사, 스프라이트 표, 마을 배치, 전투 수치(balance.json), 캐릭터·전투 짜임, 장면 배치
   game/
     Game.ts                매 프레임의 박자(진행, 카메라, 그리기)
     GameFactory.ts         객체를 만들어 서로 이어 주는 곳
@@ -28,13 +29,15 @@ src/
     story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene, PassageScene, ForgeScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story), 대장간 조립(ForgeWing), 마을 주민·곁가지 전투 조립(VillageWing)
     battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena, StrikeStyle(공격 방식), ImpactDirector(타격감)
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
-  render/                  화면 표현: 카메라, 스프라이트, 모델 보관소
+  audio/                   소리: Soundtrack(약속), SoundSystem(WebAudio 효과음 + audio 요소 음악), 장식자(SoundingEffects, SoundingImpact, MusicHold), UiSounds
+  settings/                플레이어 설정: GameSettings(음량·흔들림, 브라우저에 저장), ShakeGate(흔들림 끄기)
+  render/                  화면 표현: 카메라, 스프라이트, 모델 보관소, fx/(이펙트 그림판 FxSheets)
     look.ts                화면 느낌의 약속(SceneLook)과 공통 뼈대(BaseLook)
     FlatLook.ts            기본 화면. 테두리 선 없이 텍스처 색을 그대로 쓴다(종이 오리기 화풍)
     InkLook.ts             비교용(?look=ink). 기본 화면에 건물 테두리 선만 더한다
     CartoonSceneLook.ts    카툰 화면. cartoon 모듈을 게임의 약속에 맞춰 잇는다
     cartoon/               카툰 렌더링 모듈(명암, 외곽선, 색 평탄화, 조명, 색 보정). 수치는 settings.ts
-  ui/                      HTML로 그리는 화면: 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내, 대장간 화면, 문을 지날 때의 막
+  ui/                      HTML로 그리는 화면: 첫 화면(FrontTitleView), 설정(SettingsView), 일시 정지(PauseView), 대화창, 전투 화면, 결과 카드, 할 일, 말 걸기 안내, 대장간 화면, 문을 지날 때의 막
 tests/                     단위 테스트
 ```
 
@@ -169,7 +172,9 @@ BaseLook (추상)
   2. 히트 스톱(`HitStop`): 월드의 시간만 0.03~0.13초 멈춥니다. 이야기와 카메라는 그대로 흐르고, 겹쳐 멈추면 가장 긴 것 하나만 지킵니다.
   3. 번쩍임과 넉백: 맞은 그림 위에 하얀 실루엣을 잠깐 겹치고(`SpriteView.flash`), 보이는 자리만 뒤로 밀었다가 종이처럼 흔들리며 돌아옵니다(`logic/recoil.ts`). 실제 자리는 그대로라 충돌·대형 계산과 다투지 않습니다.
   4. 화면 흔들림(`QuarterCamera.shake`): 배리어 파괴나 쓰러뜨린 한 방처럼 센 타격에만 씁니다. 자주 흔들면 어지럽고 오히려 덜 세 보이기 때문입니다.
-- 효과 그림은 파일 없이 캔버스에 직접 오려 그립니다. 별과 조각에는 짙은 테두리를 둘러 종이 오리기 화풍에 맞춥니다.
+- 효과 그림은 Higgsfield로 만든 종이 오리기 그림판(`public/assets/fx/*.webp`, 3×2칸 6장면)을 넘겨 보여 줍니다(`FxSheets`, `PaperEffects.Flipbook`). 월드 시간으로 넘기므로 히트 스톱 동안 함께 멈춥니다. 근접 공격이 맞는 순간에는 베기 자국(`slash`), 회복·배리어·방어에는 피어나는 그림(`mend`)이 뜹니다.
+- 근접형이 적에게 달려들고 돌아올 때는 걷기가 아니라 달리기 그림을 씁니다. 걷는 속도의 `RUN_PACE`(1.6)배 이상으로 움직이면 걷기 상태가 `run` 자세를 고르고, 달리기 그림이 없는 인물(에다, 대장장이)은 하위 클래스가 걷기 그림으로 바꿔 보여 줍니다.
+- 적이 쓰러지면 넉백과 번쩍임을 다 보여 준 뒤 `ImpactFeedback.dissolve`가 찢어진 종이 구름(`vanish` 그림판, 종이 찢는 소리)을 띄우고 몸을 구겨지듯 주저앉히며 옅게 한 다음 감춥니다(`Character.vanish`). 때린 쪽이 돌아가는 동안 함께 진행됩니다. 진 전투를 다시 하면 `Character.restore`로 되돌립니다.
 - 공격 방식(`StrikeStyle`)은 사람마다 하나를 기본으로 갖고, 기술마다 따로 정할 수도 있습니다(`Performer.skills`). `BattleScene`은 내린 명령의 이름을 함께 넘기고 `BattleActor.styleFor`가 고릅니다. 전투 규칙은 건드리지 않고 보이는 것만 바뀝니다.
   - 리시엔의 혈월 찌르기(`BloodMoonThrust`): 달려가 찌르는 순간 대상 뒤로 붉은 초승달과 베인 자국이 뜨고, 제자리로 돌아온 뒤 대상에게서 붉은 기운이 리시엔에게 날아옵니다. 흡혈한 양은 리시엔 머리 위에 "흡혈 +N"으로 뜹니다.
   - 재의 종지기의 내려치기(`BellSlam`): 맞는 사람의 발밑에서 주황·잿빛 충격 고리가 퍼지고 불티가 튑니다.
@@ -189,7 +194,7 @@ BaseLook (추상)
 - 화면은 `src/ui/battle/`의 부품으로 나뉘고, `BattleView`는 부품을 놓고 잇기만 합니다.
   - `StatusPlate`(정보창): 평소에는 발밑의 막대 두 줄(HP, 배리어)만 보입니다. 차례가 오거나, 겨눠지거나, 마우스를 올리거나, `Shift`를 누르고 있으면 캐릭터 옆에 이름과 숫자가 적힌 이름표로 펼쳐집니다. 아군(`AllyPlate`)은 몸 왼쪽에 펼쳐지고 MP를 더 보여 주며, HP가 30% 아래로 내려가면 줄인 상태에서도 숫자가 붙고 테두리가 깜빡입니다. 적(`FoePlate`)은 몸 오른쪽에 펼쳐지고, 쓰러지면 사라집니다. 머리 위는 피해 숫자가 떠오르는 자리라 비워 둡니다.
   - `ArcMenu`(부채꼴 명령 메뉴): 차례가 온 캐릭터의 앞쪽에 명령이 호를 그리며 펼쳐집니다. 이름은 늘 보이고 가리키는 명령만 설명이 펼쳐집니다. 앞에 선 동료의 몸과 발밑 막대를 가리지 않게 위나 아래로 비킵니다(`BattleView.arcRoom`).
-  - `TurnTimeline`(시간 막대): 액티브 턴이 눈에 보이도록 모두의 행동 게이지를 한 줄의 시간 위에 늘어놓습니다. 아군은 선 위, 적은 선 아래를 달리고, 시간이 흐르는 동안 저마다의 빠르기로 오른쪽 끝 "행동" 문을 향해 나아갑니다. 문에 닿은 아군 앞에서 시간이 멈추고, 왼쪽 표시가 "시간 흐름", "시간 정지", "행동 중"을 알려 줍니다. 행동을 마치면 왼쪽 끝으로 돌아가고, 파쇄나 룬 과부하로 게이지가 밀리면 뒤로 미끄러지며 "지연"이 뜹니다. 점선 테두리는 `Battle.upcoming`이 내다본 다음 차례입니다. 게이지 비율은 `Battle.readiness`가 주고, 막대는 `TimelineSource` 약속에만 기댑니다.
+  - `TurnTimeline`(시간 막대): 액티브 턴이 눈에 보이도록 모두의 행동 게이지를 한 줄의 시간 위에 늘어놓습니다. 아군은 선 위, 적은 선 아래를 달리고, 시간이 흐르는 동안 저마다의 빠르기로 오른쪽 끝 "행동" 문을 향해 나아갑니다. 문에 닿은 아군 앞에서 시간이 멈추고, 왼쪽 표시가 "시간 흐름", "시간 정지", "행동 중"을 알려 줍니다. 행동을 마치면 왼쪽 끝으로 돌아가고, 파쇄나 룬 과부하로 게이지가 밀리면 뒤로 미끄러지며 "지연"이 뜹니다. 살짝 들썩이는 말은 `Battle.upcoming`이 내다본 다음 차례입니다. 판, 말의 테두리(아군은 금빛·붉은 테, 적은 가시 돋친 보랏빛 테), 모래시계, "행동" 문은 종이 오리기 그림이고(`data/timelineArt.ts`), 말 안의 얼굴은 게임 속 서 있는 그림에서 머리만 오려 낸 것입니다. 게이지 비율은 `Battle.readiness`가 주고, 막대는 `TimelineSource` 약속에만 기댑니다.
   - `CommandPicker`(고르는 흐름): 명령 고르기, 대상 겨누기, 전달의 순서를 맡습니다. 화면 요소를 전혀 모르기 때문에 브라우저 없이 검사합니다(`tests/commandPicker.test.ts`).
 - 명령이 누구를 향하는지는 명령 자신이 압니다(`Command.aim`: 적 하나, 적 전체, 대상 없음). 적 하나를 향하는 명령이고 살아 있는 적이 여럿일 때만 대상 확인 단계가 생기고, 그때 적 둘레에 표적이 뜹니다. 새 명령을 더해도 화면 코드는 고치지 않습니다.
 - 전투 화면의 크기는 모두 화면 높이에 맞춘 em 단위라, 창 크기가 달라져도 캐릭터와 이름표의 비율이 같습니다.
@@ -253,3 +258,37 @@ BaseLook (추상)
 `src/render/cartoon/`은 모델 뷰어에서 수치를 맞춘 카툰 렌더링 모듈을 그대로 가져온 것입니다(설명은 그 폴더의 README).
 게임 코드는 이 모듈을 직접 부르지 않고 `CartoonSceneLook`을 거칩니다. 수치를 바꿀 때는 `cartoon/settings.ts`만 고치고,
 모듈을 새 판으로 바꿀 때는 폴더를 통째로 교체합니다. 이 폴더는 원본과 비교하기 쉽도록 prettier 대상에서 뺐습니다.
+
+## 전투 수치와 밸런스 시뮬레이터
+
+전투에 쓰이는 숫자는 모두 `src/data/balance.json` 한 파일에 있습니다(능력치, 기술 계수, 시간 막대 속도, 피해 규칙,
+성장, 첫 선택의 보탬, 대장간 강화 값, 제1장 전투 세 판의 적과 보상, 시작 물자). 이름·대사·기술의 종류는 코드(`data/party.ts`, `data/encounters.ts`)에 두고,
+`heroSpecs(sheet)`와 `encounterSpecs(sheet)`가 표의 숫자를 넣어 아군과 전투를 만듭니다. 기술 설명의 숫자도 표에서 만듭니다.
+
+- 규칙 숫자는 상수 대신 생성자로 받습니다: `Battle`은 `BattleRules`, `Combatant`는 `DamageRules`, `PartyMember`는
+  `GrowthRules`, `Campaign`은 넷을 묶은 `RuleSheet`를 받아 나눠 줍니다. 기본값은 `DEFAULT_BALANCE`라 기존 검사는 그대로 돕니다.
+- 게임은 켜질 때 `ACTIVE_BALANCE`(`BalanceStore`가 브라우저 저장 공간에서 읽은 표, 없으면 기본 표)를 씁니다.
+- 시뮬레이터(`/balance`, `balance.html`)는 표를 고치고, 게임과 같은 `Campaign`·`Battle`로 전투를 수백 판 돌립니다.
+  플레이어 대신 `PartyPolicy` 구현(상황 판단, 고유 기술 연타, 기본 공격만, 무작위, 방어만)이 명령을 고릅니다.
+  판마다 프레임 길이를 조금씩 흔들어 적이 노리는 대상이 게임처럼 바뀌고, 씨앗이 같으면 결과도 같습니다.
+- 제1장 순서(첫 전투 → 곁가지 전투 → 보스전)를 따라 앞 전투를 이기고 보상을 받은 뒤 뒤 전투를 돌립니다.
+  전투 사이의 일은 `Journey`가 맡습니다: 길(`Route`)에 따라 주민 선물을 받고(`data/townsfolk.ts`),
+  보스전 직전에 게임과 같은 `Forge` 규칙으로 가진 물자만큼 싼 강화부터 삽니다.
+- 「게임에 적용」은 표를 브라우저 저장 공간에 넣고, 게임은 다음에 켜질 때 그 표로 싸웁니다(화면 구석에 `BalanceBadge`가 알려 줌).
+  모두에게 반영하려면 「파일로 내보내기」로 받은 `balance.json`을 `src/data/balance.json` 자리에 넣습니다.
+- 새 플레이 방식은 `PartyPolicy`를 구현해 `PARTY_POLICIES`에 넣고, 새 기술의 계수는 `balance.json`과
+  `balance/ui/fields.ts`(칸 이름)에 더합니다. 표의 모든 숫자가 화면에 한 번씩 나오는지는 `tests/balance.test.ts`가 확인합니다.
+
+## 소리, 첫 화면, 설정, 일시 정지
+
+- 소리는 `Soundtrack` 약속(`cue`, `music`)만 거칩니다. 이야기와 전투 연출은 소리를 모르고, 장식자가 같은 순간에 소리를 더합니다.
+  - `SoundingEffects`: 이펙트마다 효과음(맞음, 배리어, 깨짐, 룬 시전·명중, 혈월, 흡혈, 종 울림, 회복). 룬 탄은 `landed`가 처음 참으로 읽히는 순간 명중음을 냅니다.
+  - `SoundingImpact`: 쓰러뜨린 한 방에 쓰러지는 소리. `ScoredScene`: 전투가 시작될 때 전투곡(보스면 보스곡)과 시작음.
+  - `MusicHold`: 첫 화면이 떠 있는 동안 타이틀 곡을 틀고, 이야기가 바란 곡(마을)은 첫 화면을 닫을 때 틉니다.
+  - `UiSounds`: 단추를 누르면 고르는 소리, Esc는 물러나는 소리, 창이 떠 있을 때 메뉴 키는 넘김 소리.
+- 소리 파일과 크기는 `data/audio.ts`에 모여 있습니다. 같은 파일을 빠르기만 바꿔 다른 소리로 쓰기도 합니다(보상 = 높은 고르는 소리).
+- 브라우저는 처음 누르기 전에는 소리를 막습니다. 그래서 첫 화면은 "아무 키나 눌러 시작"으로 열고, 그 누름에서 소리를 엽니다.
+- 첫 화면(`FrontTitleView`)이 이어하기 화면(`TitleScreen`)도 맡습니다. 저장이 있으면 "이어서 하기"와 요약이 붙고, "새 여정"은 저장을 지우므로 두 번 눌러야 합니다. 첫 화면이 걷히기 전에는 게임 시간이 흐르지 않습니다(`Game.setPaused`). `?title=off`로 건너뛸 수 있습니다.
+- 일시 정지(`PauseView`): 오른쪽 위 단추, P, 또는 다른 창이 없을 때 Esc. 멈춘 동안 키는 메뉴만 받고, 음악은 낮아집니다.
+- 설정(`SettingsView`, `GameSettings`): 전체·음악·효과음 크기, 화면 흔들림, 전체 화면. 바꾸는 즉시 적용되고 브라우저에 남습니다(`nocturne.settings.v1`).
+- 키를 받는 순서: 설정 → 일시 정지 → 첫 화면이 창 전체의 캡처 단계에서 먼저 받고, 자기 것이면 뒤로 넘기지 않습니다.

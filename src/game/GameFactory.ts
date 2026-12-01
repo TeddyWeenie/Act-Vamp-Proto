@@ -1,7 +1,11 @@
 import { SRGBColorSpace, Scene, TextureLoader, WebGLRenderer } from 'three';
+import { SilentSoundtrack, type Soundtrack } from '../audio/Soundtrack';
+import { SoundingEffects } from '../audio/SoundingEffects';
+import { ShakeGate } from '../settings/ShakeGate';
 import { ModelLibrary } from '../render/ModelLibrary';
 import { PaperEffects } from '../render/PaperEffects';
 import { TextureLibrary } from '../render/TextureLibrary';
+import { FxSheets } from '../render/fx/FxSheets';
 import { SpriteFactory } from '../render/SpriteFactory';
 import { QuarterCamera } from '../render/camera';
 import type { SceneLook } from '../render/look';
@@ -30,6 +34,15 @@ import { OcclusionSystem } from './systems/OcclusionSystem';
 
 const GROUND_TEXTURE = '/assets/textures/cobble.webp';
 
+/** 게임 바깥(설정, 소리)에서 받는 것. */
+export interface GameOptions {
+  readonly sound: Soundtrack;
+  /** 지금 화면 흔들림을 써도 되는지(설정). */
+  readonly shakeAllowed: () => boolean;
+}
+
+const DEFAULT_OPTIONS: GameOptions = { sound: new SilentSoundtrack(), shakeAllowed: () => true };
+
 export interface AssembledGame {
   game: Game;
   debug: DebugProbe;
@@ -47,6 +60,7 @@ export class GameFactory {
     private readonly look: SceneLook,
     private readonly staging: Staging,
     private readonly story: Story | null = null,
+    private readonly options: GameOptions = DEFAULT_OPTIONS,
   ) {}
 
   async create(): Promise<AssembledGame> {
@@ -71,7 +85,7 @@ export class GameFactory {
     const controller = new SwitchController(player);
 
     const sprites = new SpriteFactory(this.look, angle);
-    const [groundTexture, hero, buildings, scenery] = await Promise.all([
+    const [groundTexture, hero, buildings, scenery, fxSheets] = await Promise.all([
       new TextureLoader().loadAsync(GROUND_TEXTURE),
       this.staging.createHero(sprites, collisions, controller),
       Promise.all(town.map((placement) => buildingFactory.create(placement))),
@@ -81,6 +95,7 @@ export class GameFactory {
           return new Prop(image, placement, this.look);
         }),
       ),
+      FxSheets.load(),
     ]);
 
     world.add(new Ground(groundTexture, bounds, this.look, renderer.capabilities.getMaxAnisotropy()));
@@ -94,7 +109,8 @@ export class GameFactory {
     const focus = new CameraFocus(hero);
     // 히트 스톱은 월드의 시간만 멈춘다. 이야기(전투 연출)와 카메라는 그대로 흐른다.
     const clock = new HitStop(world);
-    const effects = world.add(new PaperEffects());
+    // 이펙트 그림은 월드가 그리고, 같은 순간의 소리는 장식자가 더한다.
+    const effects = new SoundingEffects(world.add(new PaperEffects(fxSheets)), this.options.sound);
     const tale = await this.story?.stage({
       world,
       hero,
@@ -105,6 +121,8 @@ export class GameFactory {
       sight: occlusion,
       focus,
       lens: view,
+      shaker: new ShakeGate(view, this.options.shakeAllowed),
+      sound: this.options.sound,
       freeze: clock,
       effects,
       input,

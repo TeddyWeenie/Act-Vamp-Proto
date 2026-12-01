@@ -2,7 +2,6 @@ import type { Reach } from '../game/battle/StrikeStyle';
 import type { CharacterBody } from '../game/entities/Character';
 import type { PropSite } from '../game/entities/Prop';
 import type { Vec2 } from '../game/logic/view';
-import type { Pose } from '../game/states/characterStates';
 import {
   BELLKEEPER,
   BLOOD_WARDEN,
@@ -11,6 +10,7 @@ import {
   SENTINEL,
   WOLF_CARDINAL,
   type CardinalClip,
+  type FigureClip,
   type SpriteSheet,
 } from './sprites';
 
@@ -97,7 +97,7 @@ export const COMPANIONS: readonly CompanionSpec[] = [
 
 /** 동력로 앞을 지키는 적. 첫 선택 뒤에 나타나고, 가까이 가면 싸움이 붙는다. */
 /** 적은 왼쪽을 보는 그림 하나로 서고 걷고 친다. */
-export const SENTINELS: readonly ActorSpec<Pose>[] = [
+export const SENTINELS: readonly ActorSpec<FigureClip>[] = [
   {
     id: 'e0',
     sheet: SENTINEL,
@@ -118,7 +118,7 @@ export const SENTINELS: readonly ActorSpec<Pose>[] = [
  * 동력로 핵심부의 보스전에 나오는 적. 첫 승리 뒤 동력로에 들어가면 봉인 안에서 깨어난다.
  * 보스는 철퇴로 내려치는 근접형이라 아군 쪽으로 걸어 나와 때린다.
  */
-export const CORE_GUARDS: readonly ActorSpec<Pose>[] = [
+export const CORE_GUARDS: readonly ActorSpec<FigureClip>[] = [
   {
     id: 'e0',
     sheet: BELLKEEPER,
