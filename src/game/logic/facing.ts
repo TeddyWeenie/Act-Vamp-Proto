@@ -1,4 +1,4 @@
-import { cardinalFacingFromMove, facingFromMove, type Facing } from './movement';
+import { cardinalFacingFromMove, cardinalFacingToward, facingFromMove, type Facing } from './movement';
 import { VIEW, type Vec2 } from './view';
 
 /**
@@ -9,6 +9,8 @@ export interface FacingRule {
   /** 처음 서 있을 때의 방향. */
   readonly initial: Facing;
   next(dir: Readonly<Vec2>, previous: Readonly<Facing>): Facing;
+  /** 제자리에서 dir 쪽을 보라고 할 때의 방향. 없으면 걸을 때와 같다(next). */
+  face?(dir: Readonly<Vec2>, previous: Readonly<Facing>): Facing;
 }
 
 /** 앞 3/4과 뒤 3/4 두 그림을 좌우로 뒤집어 쓰는 방식. 대각선 시점에 맞는다. */
@@ -30,5 +32,9 @@ export class CardinalFacing implements FacingRule {
 
   next(dir: Readonly<Vec2>, previous: Readonly<Facing>): Facing {
     return cardinalFacingFromMove(dir, previous, this.azimuth);
+  }
+
+  face(dir: Readonly<Vec2>, previous: Readonly<Facing>): Facing {
+    return cardinalFacingToward(dir, previous, this.azimuth);
   }
 }

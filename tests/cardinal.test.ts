@@ -5,7 +5,7 @@ import type { WalkableSpace, SpriteAnimator } from '../src/game/capabilities';
 import type { CharacterController, MoveIntent } from '../src/game/control/controller';
 import { CardinalHero } from '../src/game/entities/CardinalHero';
 import { CardinalFacing } from '../src/game/logic/facing';
-import { cardinalFacingFromMove, type Facing } from '../src/game/logic/movement';
+import { cardinalFacingFromMove, cardinalFacingToward, type Facing } from '../src/game/logic/movement';
 import { groundToScreen, inputToGround, topView, towardCamera } from '../src/game/logic/view';
 
 const TOP = topView();
@@ -47,6 +47,25 @@ describe('4방향 고르기', () => {
     const side: Facing = { back: false, left: false, side: true };
     expect(facing(1, 1, side)).toMatchObject({ side: true, left: false });
     expect(facing(-1, -1, side)).toMatchObject({ side: true, left: true });
+  });
+
+  it('제자리에서 딱 대각선 쪽을 보라고 하면 직전 방향과 상관없이 옆모습을 고른다', () => {
+    const side: Facing = { back: false, left: false, side: true };
+    for (const previous of [FRONT, side]) {
+      expect(cardinalFacingToward({ x: 1, z: 1 }, previous, TOP.azimuth)).toMatchObject({
+        side: true,
+        left: false,
+      });
+      expect(cardinalFacingToward({ x: -1, z: -1 }, previous, TOP.azimuth)).toMatchObject({
+        side: true,
+        left: true,
+      });
+    }
+    // 대각선이 아니면 걸을 때와 같다.
+    expect(cardinalFacingToward({ x: 0, z: 1 }, side, TOP.azimuth)).toMatchObject({
+      side: false,
+      back: false,
+    });
   });
 
   it('멈춰 있으면 방향이 바뀌지 않는다', () => {

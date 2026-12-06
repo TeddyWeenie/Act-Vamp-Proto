@@ -15,8 +15,7 @@ export class BattleGround extends Entity {
   private readonly material: MeshBasicMaterial;
   private target = 0;
 
-  /** azimuth: 카메라를 수직축으로 돌린 각(라디안). 타원의 가로를 화면 가로에 맞춘다. */
-  constructor(azimuth = 0) {
+  constructor() {
     const material = new MeshBasicMaterial({
       map: BattleGround.paint(),
       transparent: true,
@@ -28,15 +27,24 @@ export class BattleGround extends Entity {
     mesh.position.y = 0.008;
     mesh.renderOrder = ORDER.shadow;
     mesh.visible = false;
-    mesh.rotation.y = azimuth;
     super(mesh);
     this.material = material;
   }
 
-  /** centre를 가운데로 화면 가로 width, 화면 세로(깊이) depth 크기의 싸움터를 드러낸다. */
-  appear(centre: Readonly<Vec2>, width: number, depth: number): void {
+  /**
+   * centre를 가운데로 싸움터를 드러낸다. width는 아군에서 적 쪽(toFoes) 길이, depth는 그와 직각인 쪽 길이다.
+   * toFoes를 주지 않으면 지면의 +X 쪽이다.
+   */
+  appear(
+    centre: Readonly<Vec2>,
+    width: number,
+    depth: number,
+    toFoes: Readonly<Vec2> = { x: 1, z: 0 },
+  ): void {
     this.root.position.x = centre.x;
     this.root.position.z = centre.z;
+    // 판의 가로(로컬 +X)가 toFoes를 보도록 수직축으로 돌린다.
+    this.root.rotation.y = Math.atan2(-toFoes.z, toFoes.x);
     this.root.scale.set(width, 1, depth);
     this.target = FULL_OPACITY;
     this.root.visible = true;

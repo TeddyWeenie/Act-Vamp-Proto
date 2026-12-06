@@ -115,3 +115,20 @@ export function cardinalFacingFromMove(
   if (side) return { back: previous.back, left: right < 0, side: true };
   return { back: up > 0, left: previous.left, side: false };
 }
+
+/** 화면 가로·세로 성분이 이만큼(큰 쪽에 견준 비율) 안으로 같으면 딱 대각선으로 본다. */
+const DIAGONAL_TOLERANCE = 0.02;
+
+/**
+ * 제자리에서 어느 쪽을 보라고 할 때의 4방향 고르기. 걸을 때와 같지만, 화면에서 딱 대각선이면 늘 옆모습을 고른다.
+ * 아이소메트릭 전투 대형은 대각선으로 마주 서므로, 직전에 보던 방향에 따라 앞모습이나 뒷모습으로 갈리지 않게 한다.
+ */
+export function cardinalFacingToward(dir: Vec2, previous: Facing, azimuth = VIEW.azimuth): Facing {
+  const { right, up } = groundToScreen(dir, azimuth);
+  const across = Math.abs(right);
+  const along = Math.abs(up);
+  if (across > 1e-6 && Math.abs(across - along) <= DIAGONAL_TOLERANCE * Math.max(across, along)) {
+    return { back: up > 0, left: right < 0, side: true };
+  }
+  return cardinalFacingFromMove(dir, previous, azimuth);
+}

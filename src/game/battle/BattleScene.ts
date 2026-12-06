@@ -113,6 +113,7 @@ export class BattleScene implements StoryScene, BattleOrders {
       SEARCH_RADIUS,
       (point) => sight.isInSight(point, tallest),
       this.setup.azimuth ?? 0,
+      this.encounterDirection(),
     );
     this.allies.forEach((actor, i) => actor.moveTo(this.plan.party[i]!));
     this.foes.forEach((actor, i) => actor.moveTo(this.plan.enemies[i]!));
@@ -154,6 +155,15 @@ export class BattleScene implements StoryScene, BattleOrders {
   /** 연출이 아직 남아 있는지. */
   private get busy(): boolean {
     return this.beats.length > 0 || this.wait > 0 || this.hold !== null;
+  }
+
+  /** 만난 방향: 주인공에서 적 무리 가운데 쪽. 대각선 대형은 이 방향에 가장 가까운 대각선으로 선다. */
+  private encounterDirection(): Vec2 {
+    const hero = this.allies[0]!.position;
+    const foes = this.foes.map((foe) => foe.position);
+    const fx = foes.reduce((sum, p) => sum + p.x, 0) / foes.length;
+    const fz = foes.reduce((sum, p) => sum + p.z, 0) / foes.length;
+    return { x: fx - hero.x, z: fz - hero.z };
   }
 
   /** 주인공과 적 무리의 가운데. 여기서 가장 가까운 빈자리에 대형을 잡는다. */

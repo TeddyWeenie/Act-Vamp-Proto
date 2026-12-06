@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FORMATION, findClearFormation, layoutFormation } from '../src/game/logic/formation';
+import {
+  DEFAULT_FORMATION,
+  ISO_FORMATION,
+  findClearFormation,
+  layoutFormation,
+  screenDiagonals,
+} from '../src/game/logic/formation';
 import { groundToScreen, isoView } from '../src/game/logic/view';
 
 describe('전투 대형', () => {
@@ -97,5 +103,74 @@ describe('전투 대형', () => {
       azimuth,
     );
     expect(groundToScreen(plan.partyFacing, azimuth).right).toBeCloseTo(1);
+  });
+
+  describe('대각선 대형(아이소메트릭)', () => {
+    const { azimuth } = isoView();
+    const [FR, FL, BR, BL] = screenDiagonals(azimuth);
+    const names = ['FR', 'FL', 'BR', 'BL'] as const;
+    const nameOf = (v: { x: number; z: number }) =>
+      names[[FR, FL, BR, BL].findIndex((d) => Math.abs(d!.x - v.x) < 1e-9 && Math.abs(d!.z - v.z) < 1e-9)];
+
+    it('네 대각선은 화면에서 앞-오른쪽, 앞-왼쪽, 뒤-오른쪽, 뒤-왼쪽이고 땅의 축과 나란하다', () => {
+      const fr = groundToScreen(FR!, azimuth);
+      expect(fr.right).toBeGreaterThan(0);
+      expect(fr.up).toBeLessThan(0);
+      const bl = groundToScreen(BL!, azimuth);
+      expect(bl.right).toBeLessThan(0);
+      expect(bl.up).toBeGreaterThan(0);
+      for (const d of [FR, FL, BR, BL]) expect(Math.min(Math.abs(d!.x), Math.abs(d!.z))).toBeCloseTo(0);
+    });
+
+    it('만난 방향에 가장 가까운 대각선으로 마주 선다', () => {
+      for (const [toward, name] of [
+        [FR, 'FR'],
+        [FL, 'FL'],
+        [BR, 'BR'],
+        [BL, 'BL'],
+      ] as const) {
+        // 대각선에서 조금 비껴 만나도 가까운 대각선을 고른다.
+        const off = { x: toward!.x + 0.2 * toward!.z, z: toward!.z - 0.2 * toward!.x };
+        const plan = layoutFormation({ x: 0, z: 0 }, 3, 2, ISO_FORMATION, azimuth, off);
+        expect(nameOf(plan.partyFacing)).toBe(name);
+        const d = plan.partyFacing;
+        expect(plan.party.every((p) => p.x * d.x + p.z * d.z < -2)).toBe(true);
+        expect(plan.enemies.every((p) => p.x * d.x + p.z * d.z > 2)).toBe(true);
+      }
+    });
+
+    it('만난 방향으로 설 자리가 없으면 다른 대각선을 쓴다', () => {
+      // 아군 쪽(만난 방향의 뒤)이 모두 벽이라 그대로는 못 선다.
+      const toward = FR!;
+      const isClear = (p: { x: number; z: number }) => p.x * toward.x + p.z * toward.z > -1;
+      const plan = findClearFormation(
+        { x: 0, z: 0 },
+        3,
+        2,
+        isClear,
+        ISO_FORMATION,
+        3,
+        () => true,
+        azimuth,
+        toward,
+      );
+      expect([...plan.party, ...plan.enemies].every(isClear)).toBe(true);
+      expect(nameOf(plan.partyFacing)).not.toBe('BL');
+    });
+
+    it('만난 방향 그대로 설 수 있으면 그 대각선을 지킨다', () => {
+      const plan = findClearFormation(
+        { x: 0, z: 0 },
+        3,
+        2,
+        () => true,
+        ISO_FORMATION,
+        8,
+        () => true,
+        azimuth,
+        BL,
+      );
+      expect(nameOf(plan.partyFacing)).toBe('BL');
+    });
   });
 });

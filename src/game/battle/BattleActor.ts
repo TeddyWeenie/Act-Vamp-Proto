@@ -124,8 +124,10 @@ export abstract class BattleActor {
     const { x, z } = target.position;
     const front = { x: x - this.heading.x * gap, z: z - this.heading.z * gap };
     const radius = this.halfWidth + PATH_SPARE;
+    // 막혔으면 바라보는 방향의 옆으로 비켜 선다.
+    const aside = { x: -this.heading.z, z: this.heading.x };
     for (const shift of APPROACH_SHIFTS) {
-      const spot = { x: front.x, z: front.z + shift };
+      const spot = { x: front.x + aside.x * shift, z: front.z + aside.z * shift };
       if (this.ground.isClear(spot, radius)) return spot;
     }
     return front;

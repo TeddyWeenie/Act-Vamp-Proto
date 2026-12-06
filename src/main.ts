@@ -6,7 +6,7 @@ import type { Staging } from './game/staging/Staging';
 import { IsoStaging } from './game/staging/IsoStaging';
 import { TopStaging } from './game/staging/TopStaging';
 import { TOWN_TOP_PROPS } from './data/town';
-import { DEFAULT_FORMATION } from './game/logic/formation';
+import { DEFAULT_FORMATION, ISO_FORMATION } from './game/logic/formation';
 import { Chapter1Story } from './game/story/Chapter1Story';
 import type { Story } from './game/story/Story';
 import type { TitleScreen } from './game/story/screens';
@@ -147,7 +147,8 @@ function createStory(parent: HTMLElement, title: TitleScreen): Story {
       curtain: new CurtainView(parent),
     },
     // 전투 대형은 아군이 왼쪽, 적이 오른쪽에 선다(2026-11-28 확정).
-    DEFAULT_FORMATION,
+    // 아이소메트릭 시점에서는 땅의 축에 맞춰 45도 틀어, 아군은 왼쪽 위에서 앞-오른쪽을 보고 적은 오른쪽 아래에 선다(2026-12-06).
+    params.get('view') === 'top' ? DEFAULT_FORMATION : ISO_FORMATION,
     new SaveSlot(new SaveCodec(SAVE_LIMITS), defaultSaveStore()),
     // 새로운 여정: 저장을 지운 뒤 처음 화면부터 다시 불러온다.
     () => location.reload(),

@@ -152,7 +152,7 @@ export class Chapter1Story implements Story, ExploreListener {
 
     const escort = new Escort(new Trail(hero), companions);
     this.escort = escort;
-    const arena = new FieldArena(kit.focus, kit.lens, world.add(new BattleGround(angle.azimuth)), {
+    const arena = new FieldArena(kit.focus, kit.lens, world.add(new BattleGround()), {
       elevation: angle.elevation,
       viewHeight: kit.viewHeight,
       azimuth: angle.azimuth,

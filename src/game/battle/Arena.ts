@@ -32,6 +32,8 @@ const BAND = 0.68;
 const BAND_CENTRE = 0.52;
 /** 가장 큰 캐릭터의 키. 대형의 맨 뒷줄 머리까지 화면에 담으려고 쓴다. */
 const HEADROOM = 3;
+/** 아군 발밑에서 아래로 펼쳐지는 명령창이 차지하는 깊이(지면 길이). 대각선 대형에서만 더한다. */
+const MENU_DROP = 2.6;
 /** 카메라가 바라보는 점의 높이(QuarterCamera가 지면 위 1을 본다). */
 const LOOK_HEIGHT = 1;
 /** 전투 중 화면을 당기거나 미는 배율의 한계. 1보다 작으면 당겨 본다. */
@@ -63,15 +65,14 @@ export class FieldArena implements Arena {
     });
 
     const slots = [...plan.party, ...plan.enemies];
-    const xs = slots.map(across);
     const zs = slots.map(depth);
+    // 대각선으로 마주 서면 아군이 적보다 화면 아래에 설 수 있다. 그때는 아군 발밑 아래로 펼쳐지는 명령창까지 담는다.
+    const facingUp = Math.abs(plan.partyFacing.x * up.x + plan.partyFacing.z * up.z);
+    const allyNear = Math.max(...plan.party.map(depth)) + (facingUp > 0.1 ? MENU_DROP : 0);
+    zs.push(allyNear);
     const near = Math.max(...zs);
     const far = Math.min(...zs);
-    this.ground.appear(
-      toGround((Math.max(...xs) + Math.min(...xs)) / 2, (near + far) / 2),
-      Math.max(...xs) - Math.min(...xs) + MARGIN_X,
-      near - far + MARGIN_Z,
-    );
+    this.showGround(plan);
 
     // 화면에서 세로로 차지하는 길이: 지면의 깊이는 비스듬히 눌려 보이고, 서 있는 몸은 그만큼 덜 눌린다.
     const sin = Math.sin(this.view.elevation);
@@ -85,6 +86,24 @@ export class FieldArena implements Arena {
       LOOK_HEIGHT * Math.cos(this.view.elevation);
     this.focus.hold(toGround(across(plan.centre), (near + far) / 2 + rise / sin));
     this.lens.closeUp(ratio);
+  }
+
+  /** 싸움터 타원을 대형의 방향(아군에서 적 쪽과 그 직각)에 맞춰 깐다. 대형을 틀면 타원도 함께 틀어진다. */
+  private showGround(plan: FormationPlan): void {
+    const length = Math.hypot(plan.partyFacing.x, plan.partyFacing.z) || 1;
+    const along = { x: plan.partyFacing.x / length, z: plan.partyFacing.z / length };
+    const side = { x: -along.z, z: along.x };
+    const slots = [...plan.party, ...plan.enemies];
+    const us = slots.map((p) => p.x * along.x + p.z * along.z);
+    const vs = slots.map((p) => p.x * side.x + p.z * side.z);
+    const u = (Math.max(...us) + Math.min(...us)) / 2;
+    const v = (Math.max(...vs) + Math.min(...vs)) / 2;
+    this.ground.appear(
+      { x: along.x * u + side.x * v, z: along.z * u + side.z * v },
+      Math.max(...us) - Math.min(...us) + MARGIN_X,
+      Math.max(...vs) - Math.min(...vs) + MARGIN_Z,
+      along,
+    );
   }
 
   close(): void {

@@ -112,7 +112,8 @@ export abstract class Character<Clip extends string>
 
   /** 걷지 않고 그 방향을 바라본다. 대화 상대나 전투의 맞은편을 볼 때 쓴다. */
   turnTo(dir: Readonly<Vec2>): void {
-    this.direction = this.facingRule.next(dir, this.direction);
+    const rule = this.facingRule;
+    this.direction = rule.face ? rule.face(dir, this.direction) : rule.next(dir, this.direction);
     this.sprite.play(this.clipFor(this.pose, this.direction));
   }
 
