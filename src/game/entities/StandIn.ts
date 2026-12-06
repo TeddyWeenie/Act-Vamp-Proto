@@ -3,7 +3,7 @@ import type { CharacterController } from '../control/controller';
 import type { FacingRule } from '../logic/facing';
 import type { Facing } from '../logic/movement';
 import type { Vec2 } from '../logic/view';
-import type { FigureClip } from '../../data/sprites';
+import { DIAGONAL_ATTACK, type FigureClip } from '../../data/sprites';
 import type { Stance } from '../states/characterStates';
 import { Character, type CharacterBody } from './Character';
 
@@ -23,7 +23,12 @@ export class StandIn extends Character<FigureClip> {
     super(sprite, body, space, controller, start, facing);
   }
 
-  protected clipFor(stance: Stance, _facing: Readonly<Facing>): FigureClip {
+  /** 대각선 쪽을 보고 공격할 때는 그 대각선의 공격 그림을 쓴다. 나머지 자세는 한쪽 그림 하나를 뒤집어 쓴다. */
+  protected clipFor(stance: Stance, facing: Readonly<Facing>): FigureClip {
+    if (stance === 'attack' && facing.diagonal) {
+      const { back, left } = facing.diagonal;
+      return DIAGONAL_ATTACK[`${back ? 'b' : 'f'}${left ? 'l' : 'r'}`];
+    }
     return stance === 'hurt' ? 'idle' : stance;
   }
 }

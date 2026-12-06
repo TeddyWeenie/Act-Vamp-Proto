@@ -4,7 +4,7 @@ import type { Pose } from '../game/states/characterStates';
 import {
   DIAGONALS,
   EDA_CAST_KEYS,
-  KEY_POSE_CELL,
+  FOE_ATTACK_KEYS,
   KEY_POSE_FIGURE_PX,
   LUCIEN_THRUST_KEYS,
   WOLF_SLASH_KEYS,
@@ -107,15 +107,16 @@ export const DIAGONAL_ATTACK: Readonly<Record<Diagonal, DiagonalAttackClip>> = {
 
 /**
  * 3D로 렌더한 키 포즈 띠를 대각선 네 방향 공격 그림으로 만든다. 어느 방향도 뒤집지 않는다(faces: 'center').
- * idleFigurePx는 그 인물의 기존 대기 그림(512px 칸)에서 머리 꼭대기~땅 높이, figurePx는 키 포즈 첫 칸의 같은 높이다.
- * 둘을 맞춰 공격할 때 키가 튀지 않게 한다.
+ * idleFigurePx는 그 인물의 기존 대기 그림(512px 칸)에서 머리 꼭대기~땅 높이, figurePx는 키 포즈 앞-오른쪽 첫 칸의 같은 높이다.
+ * 둘을 맞춰 공격할 때 키가 튀지 않게 한다. 칸 크기와 발 자리는 띠마다 다르므로(덩치 큰 적은 칸이 크다) 띠의 cell을 따른다.
  */
 function diagonalAttacks(
   strip: KeyPoseStrip,
   idleFigurePx: number,
   figurePx: number,
 ): Record<DiagonalAttackClip, SpriteClip> {
-  const scale = ((idleFigurePx / CELL) * 776) / figurePx;
+  const { w, h, footY } = strip.cell;
+  const scale = idleFigurePx / CELL / (figurePx / h);
   const clip = (dir: Diagonal): SpriteClip => ({
     url: keyPoseUrl(strip, dir),
     faces: 'center',
@@ -125,8 +126,8 @@ function diagonalAttacks(
     holds: strip.holds,
     impact: strip.impact,
     scale,
-    cellAspect: KEY_POSE_CELL.cellAspect,
-    footMargin: KEY_POSE_CELL.footMargin,
+    cellAspect: w / h,
+    footMargin: ((h - footY) / h) * CELL,
   });
   return Object.fromEntries(DIAGONALS.map((dir) => [DIAGONAL_ATTACK[dir], clip(dir)])) as Record<
     DiagonalAttackClip,
@@ -322,14 +323,28 @@ export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
 );
 
 /** 방향 없이 자세마다 그림 하나를 쓰는 인물(적, 대장장이)의 그림 이름. 기본 자세에 달리기를 더한다. */
-export type FigureClip = Pose | 'run';
+export type FigureClip = Pose | 'run' | DiagonalAttackClip;
+
+/**
+ * 적의 키 포즈 공격 띠 첫 칸(앞-오른쪽)의 머리 꼭대기~땅 높이(px)와, 기존 대기 그림(512px 칸)의 같은 높이.
+ * 균열의 잔향은 떠 있어서 땅 대신 칸의 발 자리까지 잰다.
+ */
+const FOE_FIGURE_PX = {
+  sentinel: { idle: 430, key: 395 },
+  warden: { idle: 452, key: 430 },
+  echo: { idle: 447, key: 412 },
+  bellkeeper: { idle: 446, key: 533 },
+} as const;
+
+type FoeKind = keyof typeof FOE_ATTACK_KEYS;
 
 /**
  * 적은 왼쪽(아군 쪽)을 보는 그림 하나씩만 그린다. 오른쪽으로 걸을 때는 뒤집는다.
  * 기계와 유령이라 무기를 든 손이 없어서 뒤집어도 어색하지 않다.
+ * 대각선으로 마주 선 전투에서는 바라보는 대각선의 3D 키 포즈 공격 띠를 쓴다(뒤집지 않음).
  */
 function foeSheet(
-  folder: string,
+  folder: FoeKind,
   height: number,
   scales: Partial<Record<FigureClip, number>>,
   attackAspect: number,
@@ -350,6 +365,7 @@ function foeSheet(
       },
       // 적에게 달려들 때의 빠른 이동. 걷기처럼 왼쪽을 보고 그렸고 오른쪽으로 돌아갈 때는 뒤집는다.
       run: { url: file('run'), faces: 'left', ...sprint, scale: scales.run ?? 1, cellAspect: runAspect },
+      ...diagonalAttacks(FOE_ATTACK_KEYS[folder], FOE_FIGURE_PX[folder].idle, FOE_FIGURE_PX[folder].key),
     },
   };
 }
@@ -397,19 +413,31 @@ export const BLOOD_WARDEN: SpriteSheet<FigureClip> = foeSheet(
  * 대장장이 그레타. 화로 앞에 서 있기만 하므로 앞모습 하나로 서고(idle), 강화할 때 모루를 내리친다(attack).
  * 걷지 않지만 그림 표의 약속을 지키려 걷기 칸에는 서 있는 그림을 넣는다.
  */
+const SMITH_STRIKE: SpriteClip = {
+  url: '/assets/sprites/smith/attack.webp',
+  faces: 'center',
+  frames: 6,
+  fps: 9,
+  loop: false,
+  scale: 1.06,
+};
+
+/** 대각선 공격 그림이 없는 인물: 네 대각선 모두 같은 공격 그림을 쓴다. */
+function sameAttackEverywhere(attack: SpriteClip): Record<DiagonalAttackClip, SpriteClip> {
+  return Object.fromEntries(DIAGONALS.map((dir) => [DIAGONAL_ATTACK[dir], attack])) as Record<
+    DiagonalAttackClip,
+    SpriteClip
+  >;
+}
+
 export const SMITH: SpriteSheet<FigureClip> = {
   height: 2.5,
   clips: {
     idle: { url: '/assets/sprites/smith/idle.webp', faces: 'center', ...breath, scale: 1 },
     walk: { url: '/assets/sprites/smith/walk.webp', faces: 'center', ...breath, scale: 1 },
     run: { url: '/assets/sprites/smith/walk.webp', faces: 'center', ...breath, scale: 1 },
-    attack: {
-      url: '/assets/sprites/smith/attack.webp',
-      faces: 'center',
-      frames: 6,
-      fps: 9,
-      loop: false,
-      scale: 1.06,
-    },
+    attack: SMITH_STRIKE,
+    // 어느 쪽을 보든 같은 망치질이다.
+    ...sameAttackEverywhere(SMITH_STRIKE),
   },
 };

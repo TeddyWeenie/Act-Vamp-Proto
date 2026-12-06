@@ -1,4 +1,4 @@
-import { LUCIEN_CARDINAL, type CardinalClip } from '../../data/sprites';
+import { LUCIEN_CARDINAL, type CardinalClip, type FigureClip, type SpriteSheet } from '../../data/sprites';
 import {
   AFTER_BOSS,
   ARCHIVIST_AFTER,
@@ -23,6 +23,7 @@ import {
   QUEST_HINTS,
   REACTOR,
   SENTINELS,
+  type ActorSpec,
   type CompanionSpec,
 } from '../../data/chapter1Scene';
 import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
@@ -126,6 +127,14 @@ export class Chapter1Story implements Story, ExploreListener {
       if (lead === null) return styles[spec.reach];
       return spec.reach === 'close' ? new CloseStrike(null, lead) : new CastStrike(kit.effects, lead);
     };
+    // 적도 대각선 대형에서는 바라보는 대각선의 키 포즈 공격 그림을 쓰므로 그 그림의 임팩트 칸에 맞춘다.
+    const foeAttackClip: FigureClip = this.formation.axis === 'diagonal' ? 'frAttack' : 'attack';
+    const foeLead = (sheet: SpriteSheet<FigureClip>): number | null => impactTime(sheet.clips[foeAttackClip]);
+    const foeStyle = (spec: ActorSpec<FigureClip>): StrikeStyle => {
+      const lead = foeLead(spec.sheet);
+      if (lead === null) return styles[spec.reach];
+      return spec.reach === 'close' ? new CloseStrike(kit.effects, lead) : new CastStrike(kit.effects, lead);
+    };
     const heroLead = impactTime(LUCIEN_CARDINAL.clips[attackClip]);
     const heroStyle = heroLead === null ? styles[HERO_REACH] : new CloseStrike(kit.effects, heroLead);
     // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
@@ -143,13 +152,14 @@ export class Chapter1Story implements Story, ExploreListener {
     const foes = SENTINELS.map((spec, i) => {
       const lead = new ScriptedController();
       const body = new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing());
-      return enter(body, lead, styles[spec.reach]);
+      return enter(body, lead, foeStyle(spec));
     });
     // 보스는 철퇴로 땅을 울리는 고유한 내려치기를 쓴다.
     const guards = CORE_GUARDS.map((spec, i) => {
       const lead = new ScriptedController();
       const body = new StandIn(guardArt[i]!, spec.body, space, lead, spec.start, facing());
-      return enter(body, lead, i === 0 ? new BellSlam(kit.effects) : styles[spec.reach]);
+      const slam = (): StrikeStyle => new BellSlam(kit.effects, foeLead(spec.sheet) ?? undefined);
+      return enter(body, lead, i === 0 ? slam() : foeStyle(spec));
     });
     // 적은 첫 선택을 마친 뒤에, 보스는 핵심부에 들어갈 때 나타난다.
     for (const foe of [...foes, ...guards]) foe.body.setVisible(false);
@@ -333,7 +343,7 @@ export class Chapter1Story implements Story, ExploreListener {
     const village = await new VillageWing(this.campaign, this.screens, this.recorder).stage(
       kit,
       fight,
-      styles.close,
+      foeStyle,
     );
     this.village = village;
     hotspots.push(...village.hotspots);

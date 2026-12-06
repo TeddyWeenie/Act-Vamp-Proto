@@ -149,8 +149,12 @@ export class BloodMoonThrust implements StrikeStyle {
 export class BellSlam implements StrikeStyle {
   private readonly close: CloseStrike;
 
-  constructor(private readonly effects: BattleEffects) {
-    this.close = new CloseStrike();
+  constructor(
+    private readonly effects: BattleEffects,
+    /** 내려치기 시작해서 맞는 순간까지(초). 키 포즈 공격 그림은 그 그림의 임팩트 칸에 맞춘다. */
+    lead = STRIKE_LEAD,
+  ) {
+    this.close = new CloseStrike(null, lead);
   }
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {

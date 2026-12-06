@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BELLKEEPER,
+  BLOOD_WARDEN,
   EDDA_CARDINAL,
   LUCIEN,
   RIFT_ECHO,
@@ -59,9 +61,22 @@ describe('동료와 적의 스프라이트 표', () => {
     }
   });
 
-  it('적은 모두 왼쪽(아군 쪽)을 보고 그려져 있다', () => {
-    for (const sheet of [SENTINEL, RIFT_ECHO]) {
-      for (const clip of Object.values(sheet.clips)) expect(clip.faces).toBe('left');
+  it('적의 한쪽 그림은 모두 왼쪽(아군 쪽)을 보고, 대각선 공격 그림은 뒤집지 않는다', () => {
+    for (const sheet of [SENTINEL, RIFT_ECHO, BELLKEEPER, BLOOD_WARDEN]) {
+      for (const [name, clip] of Object.entries(sheet.clips)) {
+        expect(clip.faces).toBe(/^(fr|fl|br|bl)Attack$/.test(name) ? 'center' : 'left');
+      }
+    }
+  });
+
+  it('적 네 종은 대각선마다 다른 공격 띠를 쓰고, 맞는 칸이 있다', () => {
+    for (const sheet of [SENTINEL, RIFT_ECHO, BELLKEEPER, BLOOD_WARDEN]) {
+      const diag = (['frAttack', 'flAttack', 'brAttack', 'blAttack'] as const).map((n) => sheet.clips[n]);
+      expect(new Set(diag.map((c) => c.url)).size).toBe(4);
+      for (const clip of diag) {
+        expect(clip.impact).toBeDefined();
+        expect(clip.frames).toBe(diag[0]!.frames);
+      }
     }
   });
 });

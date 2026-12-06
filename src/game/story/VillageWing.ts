@@ -1,4 +1,6 @@
 import type { Line } from '../../data/chapter1';
+import type { ActorSpec } from '../../data/chapter1Scene';
+import type { FigureClip } from '../../data/sprites';
 import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
 import { giftMark, metMark, RIVERSIDE, RIVERSIDE_MARK, TOWNSFOLK, type FolkSpec } from '../../data/townsfolk';
 import type { Campaign } from '../../story/Campaign';
@@ -48,7 +50,12 @@ export class VillageWing {
     private readonly recorder: JourneyRecorder,
   ) {}
 
-  async stage(kit: StoryKit, fight: OpenFight, strike: StrikeStyle): Promise<StagedVillage> {
+  /** strikeFor는 적마다 공격 방식을 정한다(그 적의 공격 그림에 맞는 박자). */
+  async stage(
+    kit: StoryKit,
+    fight: OpenFight,
+    strikeFor: (spec: ActorSpec<FigureClip>) => StrikeStyle,
+  ): Promise<StagedVillage> {
     const { world, art, look, space, hero, angle } = kit;
     const [stills, foeArt] = await Promise.all([
       Promise.all(TOWNSFOLK.map((folk) => art.still(folk.image, folk.height))),
@@ -62,7 +69,7 @@ export class VillageWing {
         new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, new CardinalFacing(angle.azimuth)),
       );
       kit.sight.include(body);
-      return { body, lead, style: strike };
+      return { body, lead, style: strikeFor(spec) };
     });
     const refresh = (): void => {
       for (const foe of foes) foe.body.setVisible(this.riversideOpen());
