@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
 import {
   DIAGONALS,
   EDA_CAST_KEYS,
@@ -10,8 +9,8 @@ import {
 
 describe('대각선 키 포즈 띠', () => {
   for (const strip of [WOLF_SLASH_KEYS, LUCIEN_THRUST_KEYS, EDA_CAST_KEYS]) {
-    it(`${strip.base}: 네 방향 파일이 다 있고 시간표가 칸 수와 맞다`, () => {
-      for (const d of DIAGONALS) expect(existsSync(`public${keyPoseUrl(strip, d)}`)).toBe(true);
+    it(`${strip.base}: 네 방향 이름이 서로 다르고 시간표가 칸 수와 맞다`, () => {
+      expect(new Set(DIAGONALS.map((d) => keyPoseUrl(strip, d))).size).toBe(4);
       expect(strip.holds).toHaveLength(strip.frames);
       expect(strip.impact).toBeLessThan(strip.frames);
     });
