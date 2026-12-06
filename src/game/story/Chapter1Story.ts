@@ -22,6 +22,7 @@ import {
   QUEST_HINTS,
   REACTOR,
   SENTINELS,
+  type CompanionSpec,
 } from '../../data/chapter1Scene';
 import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
 import { CHRONICLE, ENDING_ART, GUIDE, PEOPLE } from '../../data/journal';
@@ -52,6 +53,7 @@ import { CardinalHero } from '../entities/CardinalHero';
 import type { Character } from '../entities/Character';
 import { Prop } from '../entities/Prop';
 import { StandIn } from '../entities/StandIn';
+import { impactTime } from '../logic/animation';
 import { CardinalFacing } from '../logic/facing';
 import type { FormationShape } from '../logic/formation';
 import type { Vec2 } from '../logic/view';
@@ -114,6 +116,11 @@ export class Chapter1Story implements Story, ExploreListener {
       close: new CloseStrike(kit.effects),
       far: new CastStrike(kit.effects),
     };
+    // 키 포즈로 만든 공격 그림(볼프)은 그 그림의 임팩트 칸에 맞는다. 몸놀림만 먼저 시험하려고 베기 자국은 아직 붙이지 않는다.
+    const companionStyle = (spec: CompanionSpec): StrikeStyle => {
+      const lead = impactTime(spec.sheet.clips.rightAttack);
+      return spec.reach === 'close' && lead !== null ? new CloseStrike(null, lead) : styles[spec.reach];
+    };
     // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
     const enter = (body: Character<string>, lead: ScriptedController, style: StrikeStyle): Performer => {
       world.add(body);
@@ -124,7 +131,7 @@ export class Chapter1Story implements Story, ExploreListener {
     const companions = COMPANIONS.map((spec, i) => {
       const lead = new ScriptedController();
       const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing());
-      return { ...enter(body, lead, styles[spec.reach]), id: spec.id, lag: spec.lag };
+      return { ...enter(body, lead, companionStyle(spec)), id: spec.id, lag: spec.lag };
     });
     const foes = SENTINELS.map((spec, i) => {
       const lead = new ScriptedController();

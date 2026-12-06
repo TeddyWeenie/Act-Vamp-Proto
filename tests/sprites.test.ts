@@ -38,12 +38,24 @@ describe('동료와 적의 스프라이트 표', () => {
     }
   });
 
-  it('동료의 공격은 전투 대형에서 보는 오른쪽 그림 하나를 쓴다', () => {
-    for (const sheet of [WOLF_CARDINAL, EDDA_CARDINAL]) {
-      for (const clip of ['frontAttack', 'backAttack', 'leftAttack', 'rightAttack'] as const) {
-        expect(sheet.clips[clip].url).toBe(sheet.clips.rightAttack.url);
-        expect(sheet.clips[clip].faces).toBe('right');
-      }
+  it('에다의 공격은 전투 대형에서 보는 오른쪽 그림 하나를 쓴다', () => {
+    for (const clip of ['frontAttack', 'backAttack', 'leftAttack', 'rightAttack'] as const) {
+      expect(EDDA_CARDINAL.clips[clip].url).toBe(EDDA_CARDINAL.clips.rightAttack.url);
+      expect(EDDA_CARDINAL.clips[clip].faces).toBe('right');
+    }
+  });
+
+  it('볼프의 사선 베기는 방향마다 따로 렌더한 키 포즈 8장이고, 어느 방향도 뒤집지 않는다', () => {
+    const { leftAttack, rightAttack, frontAttack, backAttack } = WOLF_CARDINAL.clips;
+    expect(rightAttack.faces).toBe('right');
+    expect(leftAttack.faces).toBe('left');
+    expect(frontAttack.faces).toBe('center');
+    expect(backAttack.faces).toBe('center');
+    expect(leftAttack.url).not.toBe(rightAttack.url);
+    for (const clip of [leftAttack, rightAttack, frontAttack, backAttack]) {
+      expect(clip.frames).toBe(8);
+      expect(clip.holds).toHaveLength(8);
+      expect(clip.impact).toBe(4);
     }
   });
 
