@@ -138,7 +138,13 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
     },
     rightHurt: { url: lucienTop('right-hurt'), faces: 'right', ...wince, scale: 1, cellAspect: 640 / CELL },
     leftRun: { url: lucienTop('left-run'), faces: 'left', ...sprint, scale: 0.893, cellAspect: 640 / CELL },
-    rightRun: { url: lucienTop('right-run'), faces: 'right', ...sprint, scale: 0.893, cellAspect: 640 / CELL },
+    rightRun: {
+      url: lucienTop('right-run'),
+      faces: 'right',
+      ...sprint,
+      scale: 0.893,
+      cellAspect: 640 / CELL,
+    },
   },
 };
 
@@ -157,6 +163,8 @@ function companionSheet(
   attackAspect: number,
   /** 달리기 그림(왼쪽·오른쪽)이 있는지. 달려들지 않는 원거리형은 없어서 걷기 그림을 쓴다. */
   runs = false,
+  /** 방향마다 따로 렌더한 공격 그림. 있으면 오른쪽 그림 하나를 모든 방향에 쓰는 대신 이것을 쓴다. */
+  attacks?: Readonly<Record<'frontAttack' | 'backAttack' | 'leftAttack' | 'rightAttack', SpriteClip>>,
 ): SpriteSheet<CardinalClip> {
   const file = (name: string) => `/assets/sprites/${folder}/${name}.webp`;
   const scale = (clip: CardinalClip) => scales[clip] ?? 1;
@@ -172,16 +180,16 @@ function companionSheet(
     clips: {
       frontIdle: { url: file('front-idle'), faces: 'center', ...breath, scale: scale('frontIdle') },
       frontWalk: { url: file('front-walk'), faces: 'center', ...walkLoop, scale: scale('frontWalk') },
-      frontAttack: attack(),
+      frontAttack: attacks?.frontAttack ?? attack(),
       backIdle: { url: file('back-idle'), faces: 'center', ...breath, scale: scale('backIdle') },
       backWalk: { url: file('back-walk'), faces: 'center', ...walkLoop, scale: scale('backWalk') },
-      backAttack: attack(),
+      backAttack: attacks?.backAttack ?? attack(),
       leftIdle: { url: file('left-idle'), faces: 'left', ...breath, scale: scale('leftIdle') },
       leftWalk: { url: file('left-walk'), faces: 'left', ...walkLoop, scale: scale('leftWalk') },
-      leftAttack: attack(),
+      leftAttack: attacks?.leftAttack ?? attack(),
       rightIdle: { url: file('right-idle'), faces: 'right', ...breath, scale: scale('rightIdle') },
       rightWalk: { url: file('right-walk'), faces: 'right', ...walkLoop, scale: scale('rightWalk') },
-      rightAttack: attack(),
+      rightAttack: attacks?.rightAttack ?? attack(),
       leftRun: runs
         ? { url: file('left-run'), faces: 'left', ...sprint, scale: scale('leftRun'), cellAspect: 640 / CELL }
         : { url: file('left-walk'), faces: 'left', ...walkLoop, scale: scale('leftWalk') },
@@ -200,13 +208,43 @@ function companionSheet(
   };
 }
 
-/** 볼프(종이 오리기). 대검은 걸을 때 등에 메고, 공격할 때만 뽑는다. 리시엔보다 조금 크다. */
+/**
+ * 볼프의 사선 베기(키 포즈 8장). 3D 모델 한 벌을 50도 위 대각선 네 방향에서 렌더해 방향마다 자세가 같다.
+ * 부드럽게 잇지 않고 강한 자세에서 멈췄다가 끊어 넘어간다: 대기 → 들어 올림(무릎 굽힘) → 정점 →
+ * 휘두름(40ms) → 임팩트(칼 1.12배, 이때 맞는다) → 팔로스루 → 회복 → 되돌아옴.
+ * 칸은 896px 렌더를 640×776으로 자른 것이다. 땅(엉덩이 아래)은 칸 아래에서 251px 위,
+ * 칼이 발보다 아래로 내려오므로 발 여백을 넓게 둔다. scale은 첫 칸(전투 대기)의 귀 끝~땅 높이를 기존 대기 그림과 맞춘 값이다.
+ */
+const WOLF_SLASH = {
+  frames: 8,
+  fps: 12,
+  loop: false,
+  holds: [0.08, 0.2, 0.1, 0.04, 0.13, 0.12, 0.15, 0.1],
+  impact: 4,
+  scale: 1.985,
+  cellAspect: 640 / 776,
+  footMargin: (251 / 776) * CELL,
+} as const;
+const wolfSlash = (view: string, faces: SpriteClip['faces']): SpriteClip => ({
+  ...WOLF_SLASH,
+  url: `/assets/sprites/wolf/slash-${view}.webp`,
+  faces,
+});
+
+/** 볼프. 대검은 걸을 때 등에 메고, 공격할 때만 뽑는다. 리시엔보다 조금 크다. */
 export const WOLF_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
   'wolf',
   2.6,
   { rightAttack: 1.09, leftRun: 0.95, rightRun: 0.964 },
   768 / CELL,
   true,
+  {
+    // 오른쪽(적 쪽)은 앞-오른쪽 대각선, 왼쪽은 앞-왼쪽, 앞은 앞-오른쪽, 뒤는 뒤-오른쪽 그림이다. 어느 것도 뒤집지 않는다.
+    rightAttack: wolfSlash('fr', 'right'),
+    leftAttack: wolfSlash('fl', 'left'),
+    frontAttack: wolfSlash('fr', 'center'),
+    backAttack: wolfSlash('br', 'center'),
+  },
 );
 
 /** 에다(종이 오리기). 지팡이는 어느 방향에서나 오른손에 든다. 리시엔보다 조금 작다. */

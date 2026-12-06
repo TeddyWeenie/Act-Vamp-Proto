@@ -23,7 +23,11 @@ export interface StrikeStyle {
 
 /** 근접 공격: 첫 대상 앞까지 달려가 휘두르고, 다 맞힌 뒤 제자리로 돌아온다. 효과를 받으면 맞는 순간 베기 자국을 남긴다. */
 export class CloseStrike implements StrikeStyle {
-  constructor(private readonly effects: BattleEffects | null = null) {}
+  constructor(
+    private readonly effects: BattleEffects | null = null,
+    /** 휘두르기 시작해서 맞는 순간까지(초). 키 포즈로 만든 공격은 그 그림의 임팩트 칸에 맞춘다. */
+    private readonly lead = STRIKE_LEAD,
+  ) {}
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     const target = targets[0];
@@ -33,7 +37,7 @@ export class CloseStrike implements StrikeStyle {
       () => {
         attacker.face(target);
         attacker.strike();
-        return STRIKE_LEAD;
+        return this.lead;
       },
     ];
     const effects = this.effects;
