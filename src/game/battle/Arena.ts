@@ -1,5 +1,6 @@
 import type { BattleGround } from '../entities/BattleGround';
 import type { FormationPlan } from '../logic/formation';
+import { screenRight, screenUp, type Vec2 } from '../logic/view';
 import type { CameraFocus } from '../systems/CameraFocus';
 
 /** 전투가 벌어지는 자리를 꾸미는 것. 전투 장면은 싸움터가 어떻게 연출되는지 모른다. */
@@ -19,6 +20,8 @@ export interface ArenaView {
   readonly elevation: number;
   /** 보통 때 화면 세로에 들어오는 월드 길이. */
   readonly viewHeight: number;
+  /** 카메라를 수직축으로 돌린 각(라디안). 없으면 0(화면 가로세로가 지면의 X·Z축과 나란함). */
+  readonly azimuth?: number;
 }
 
 /** 대형 둘레에 두는 여유. 캐릭터의 몸 너비와 발밑 타원의 번짐만큼이다. */
@@ -49,13 +52,23 @@ export class FieldArena implements Arena {
   ) {}
 
   open(plan: FormationPlan): void {
+    // 대형의 크기는 화면 기준으로 잰다: across는 화면 가로(오른쪽이 +), depth는 화면 세로(카메라 쪽이 +).
+    const right = screenRight(this.view.azimuth ?? 0);
+    const up = screenUp(this.view.azimuth ?? 0);
+    const across = (p: Readonly<Vec2>): number => p.x * right.x + p.z * right.z;
+    const depth = (p: Readonly<Vec2>): number => -(p.x * up.x + p.z * up.z);
+    const toGround = (a: number, d: number): Vec2 => ({
+      x: right.x * a - up.x * d,
+      z: right.z * a - up.z * d,
+    });
+
     const slots = [...plan.party, ...plan.enemies];
-    const xs = slots.map((slot) => slot.x);
-    const zs = slots.map((slot) => slot.z);
+    const xs = slots.map(across);
+    const zs = slots.map(depth);
     const near = Math.max(...zs);
     const far = Math.min(...zs);
     this.ground.appear(
-      { x: (Math.max(...xs) + Math.min(...xs)) / 2, z: (near + far) / 2 },
+      toGround((Math.max(...xs) + Math.min(...xs)) / 2, (near + far) / 2),
       Math.max(...xs) - Math.min(...xs) + MARGIN_X,
       near - far + MARGIN_Z,
     );
@@ -65,12 +78,12 @@ export class FieldArena implements Arena {
     const head = HEADROOM * Math.cos(this.view.elevation);
     const needed = (near - far) * sin + head;
     const ratio = Math.max(CLOSEST, Math.min(FARTHEST, needed / (BAND * this.view.viewHeight)));
-    // 대형의 가운데(머리까지 친 높이의 가운데)가 보이는 구역의 가운데에 오도록 카메라가 볼 곳을 남쪽으로 옮긴다.
+    // 대형의 가운데(머리까지 친 높이의 가운데)가 보이는 구역의 가운데에 오도록 카메라가 볼 곳을 화면 아래쪽으로 옮긴다.
     const rise =
       (0.5 - BAND_CENTRE) * this.view.viewHeight * ratio -
       head / 2 +
       LOOK_HEIGHT * Math.cos(this.view.elevation);
-    this.focus.hold({ x: plan.centre.x, z: (near + far) / 2 + rise / sin });
+    this.focus.hold(toGround(across(plan.centre), (near + far) / 2 + rise / sin));
     this.lens.closeUp(ratio);
   }
 

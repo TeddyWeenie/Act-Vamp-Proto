@@ -28,6 +28,8 @@ export interface BattleSetup {
   /** 대형을 나무나 건물에 가리지 않는 곳에 세우려고 살피는 것. */
   readonly sight: SightMap;
   readonly shape: FormationShape;
+  /** 카메라를 수직축으로 돌린 각(라디안). 대형을 화면 기준(아군 왼쪽, 적 오른쪽)으로 세울 때 쓴다. 없으면 0. */
+  readonly azimuth?: number;
   readonly arena: Arena;
   /** 맞는 순간의 손맛(이펙트, 히트 스톱, 넉백, 화면 흔들림)을 맡는 것. */
   readonly impact: ImpactFeedback;
@@ -110,6 +112,7 @@ export class BattleScene implements StoryScene, BattleOrders {
       shape,
       SEARCH_RADIUS,
       (point) => sight.isInSight(point, tallest),
+      this.setup.azimuth ?? 0,
     );
     this.allies.forEach((actor, i) => actor.moveTo(this.plan.party[i]!));
     this.foes.forEach((actor, i) => actor.moveTo(this.plan.enemies[i]!));
@@ -292,7 +295,9 @@ export class BattleScene implements StoryScene, BattleOrders {
   /** 맞는 순간: 손맛 연출을 맡기고, 숫자를 띄운다. */
   private land(target: BattleActor, hit: HitEvent, attacker: BattleActor | undefined): void {
     const felled = !target.combatant.alive;
-    const from = attacker?.position ?? { x: target.position.x - 1, z: target.position.z };
+    // 때린 이가 없으면 화면 왼쪽(아군 쪽)에서 맞은 것으로 친다.
+    const toFoes = this.plan.partyFacing;
+    const from = attacker?.position ?? { x: target.position.x - toFoes.x, z: target.position.z - toFoes.z };
     this.setup.impact.land(target, { hp: hit.hp, bp: hit.bp, broken: hit.broken, felled }, from);
     if (hit.hp > 0) this.float(target, `-${hit.hp}`, 'damage');
     if (hit.bp > 0) this.float(target, `배리어 -${hit.bp}`, 'barrier', 0.05);

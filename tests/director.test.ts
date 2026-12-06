@@ -6,7 +6,7 @@ import { DEFAULT_FORMATION, layoutFormation } from '../src/game/logic/formation'
 import { ScriptedController } from '../src/game/control/ScriptedController';
 import { SwitchController } from '../src/game/control/SwitchController';
 import { Trail } from '../src/game/control/TrailFollow';
-import type { Vec2 } from '../src/game/logic/view';
+import { groundToScreen, isoView, type Vec2 } from '../src/game/logic/view';
 import { ResultScene } from '../src/game/story/ResultScene';
 import { StoryDirector } from '../src/game/story/StoryDirector';
 import { TalkScene } from '../src/game/story/TalkScene';
@@ -238,7 +238,7 @@ describe('빈자리 확인과 카메라 초점', () => {
 describe('싸움터 화면 잡기', () => {
   const view = { elevation: (50 * Math.PI) / 180, viewHeight: 13.5 };
 
-  function open(axis: 'sides' | 'ranks') {
+  function open(axis: 'sides' | 'ranks', azimuth = 0) {
     const focus = new CameraFocus({ position: { x: 0, z: 0 } });
     const zooms: number[] = [];
     const shown: { centre: Vec2; width: number; depth: number }[] = [];
@@ -250,9 +250,9 @@ describe('싸움터 화면 잡기', () => {
       focus,
       { closeUp: (ratio) => zooms.push(ratio) },
       ground as unknown as BattleGround,
-      view,
+      { ...view, azimuth },
     );
-    arena.open(layoutFormation({ x: 5, z: -2 }, 3, 2, { ...DEFAULT_FORMATION, axis }));
+    arena.open(layoutFormation({ x: 5, z: -2 }, 3, 2, { ...DEFAULT_FORMATION, axis }, azimuth));
     return { focus, zooms, shown, arena };
   }
 
@@ -269,6 +269,21 @@ describe('싸움터 화면 잡기', () => {
     const { zooms } = open('ranks');
     expect(zooms[0]).toBeGreaterThan(0.74);
     expect(zooms[0]).toBeLessThanOrEqual(1.2);
+  });
+
+  it('카메라를 돌린 시점에서도 돌리지 않았을 때와 같은 크기로 담고, 초점은 화면 기준으로 같은 자리다', () => {
+    const flat = open('sides');
+    const { azimuth } = isoView();
+    const turned = open('sides', azimuth);
+    expect(turned.zooms).toEqual(flat.zooms);
+    expect(turned.shown[0]!.width).toBeCloseTo(flat.shown[0]!.width);
+    expect(turned.shown[0]!.depth).toBeCloseTo(flat.shown[0]!.depth);
+    // 대형 가운데에서 초점까지의 거리와 화면 방향(바로 위쪽)이 같다.
+    const offset = (p: Vec2, a: number) => groundToScreen({ x: p.x - 5, z: p.z + 2 }, a);
+    const before = offset(flat.focus.position, 0);
+    const after = offset(turned.focus.position, azimuth);
+    expect(after.right).toBeCloseTo(before.right);
+    expect(after.up).toBeCloseTo(before.up);
   });
 
   it('닫으면 화면과 초점을 되돌린다', () => {

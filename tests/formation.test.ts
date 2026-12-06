@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FORMATION, findClearFormation, layoutFormation } from '../src/game/logic/formation';
+import { groundToScreen, isoView } from '../src/game/logic/view';
 
 describe('전투 대형', () => {
   it('좌우 대형은 아군을 왼쪽에, 적을 오른쪽에 세우고 서로 마주 보게 한다', () => {
@@ -64,5 +65,37 @@ describe('전투 대형', () => {
   it('비어 있으면 만난 자리 그대로 선다', () => {
     const plan = findClearFormation({ x: 3, z: -2 }, 3, 2, () => true);
     expect(plan.centre).toEqual({ x: 3, z: -2 });
+  });
+
+  it('카메라를 돌린 아이소메트릭 시점에서도 아군은 화면 왼쪽, 적은 오른쪽에 서서 마주 본다', () => {
+    const { azimuth } = isoView();
+    const centre = { x: 2, z: 1 };
+    const plan = layoutFormation(centre, 3, 2, DEFAULT_FORMATION, azimuth);
+    const onScreen = (p: { x: number; z: number }) =>
+      groundToScreen({ x: p.x - centre.x, z: p.z - centre.z }, azimuth);
+    expect(plan.party.every((p) => onScreen(p).right < -2)).toBe(true);
+    expect(plan.enemies.every((p) => onScreen(p).right > 2)).toBe(true);
+    // 적을 보는 방향은 화면 오른쪽이다.
+    const facing = groundToScreen(plan.partyFacing, azimuth);
+    expect(facing.right).toBeCloseTo(1);
+    expect(facing.up).toBeCloseTo(0);
+    // 가운데 사람이 가장 앞에 서고, 줄은 화면 세로로 늘어선다.
+    expect(onScreen(plan.party[1]!).right).toBeGreaterThan(onScreen(plan.party[0]!).right);
+    expect(onScreen(plan.party[1]!).up).toBeCloseTo(0);
+  });
+
+  it('돌린 시점의 자리 찾기도 화면 기준 대형을 돌려준다', () => {
+    const { azimuth } = isoView();
+    const plan = findClearFormation(
+      { x: 0, z: 0 },
+      3,
+      2,
+      () => true,
+      DEFAULT_FORMATION,
+      8,
+      () => true,
+      azimuth,
+    );
+    expect(groundToScreen(plan.partyFacing, azimuth).right).toBeCloseTo(1);
   });
 });

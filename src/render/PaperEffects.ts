@@ -1,7 +1,7 @@
 import { Color, Group, Sprite, SpriteMaterial, type Texture } from 'three';
 import type { BattleEffects, BurstKind, Flight, MendEffect } from '../game/capabilities';
 import { Entity } from '../game/entities/Entity';
-import type { Vec2, Vec3 } from '../game/logic/view';
+import { groundToScreen, type Vec2, type Vec3 } from '../game/logic/view';
 import type { FxSheetName } from '../data/effects';
 import type { FxSheet, FxSheets } from './fx/FxSheets';
 import { ORDER } from './look';
@@ -140,12 +140,14 @@ class RuneBolt extends Spark implements Flight {
     private readonly to: Readonly<Vec3>,
     private readonly trail: (at: Vec3) => void,
     private readonly land: (at: Vec3, away: Vec2) => void,
+    azimuth = 0,
   ) {
     super(sheet.loop(0), '#ffffff', BOLT_SIZE);
     const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     this.duration = Math.max(BOLT_MIN_SECONDS, distance / BOLT_SPEED);
-    // 그림의 꼬리는 왼쪽으로 끌린다. 화면에서 나는 쪽(오른쪽이 0)으로 돌린다. 화면 아래(+z)는 내려가는 쪽이다.
-    this.sprite.material.rotation = Math.atan2(to.y - from.y - (to.z - from.z) * 0.6, to.x - from.x);
+    // 그림의 꼬리는 왼쪽으로 끌린다. 화면에서 나는 쪽(오른쪽이 0)으로 돌린다. 화면 아래(카메라 쪽)는 내려가는 쪽이다.
+    const flat = groundToScreen({ x: to.x - from.x, z: to.z - from.z }, azimuth);
+    this.sprite.material.rotation = Math.atan2(to.y - from.y + flat.up * 0.6, flat.right);
     this.place(from);
   }
 
@@ -284,7 +286,11 @@ const MENDS: Readonly<Record<MendEffect, { sheet: FxSheetName; size: number; lif
 export class PaperEffects extends Entity implements BattleEffects {
   private sparks: Spark[] = [];
 
-  constructor(private readonly sheets: FxSheets) {
+  /** azimuth: 카메라를 수직축으로 돌린 각(라디안). 화면에서 왼쪽·오른쪽이 어디인지 알 때 쓴다. */
+  constructor(
+    private readonly sheets: FxSheets,
+    private readonly azimuth = 0,
+  ) {
     super(new Group());
   }
 
@@ -309,7 +315,8 @@ export class PaperEffects extends Entity implements BattleEffects {
 
   slash(at: Readonly<Vec3>, away: Readonly<Vec2>): void {
     // 그림은 왼쪽 위에서 오른쪽 아래로 벤다. 왼쪽으로 휘두르면 좌우를 뒤집는다.
-    this.flip('slash', 2.3, at, { life: 0.26, mirror: away.x < 0, turn: (Math.random() - 0.5) * 0.4 });
+    const leftward = groundToScreen({ x: away.x, z: away.z }, this.azimuth).right < 0;
+    this.flip('slash', 2.3, at, { life: 0.26, mirror: leftward, turn: (Math.random() - 0.5) * 0.4 });
   }
 
   launch(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight {
@@ -321,6 +328,7 @@ export class PaperEffects extends Entity implements BattleEffects {
       to,
       (at) => this.trail(at),
       (at, away) => this.burst(at, 'rune', away),
+      this.azimuth,
     );
     this.add(bolt);
     return bolt;

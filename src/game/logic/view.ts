@@ -35,6 +35,15 @@ export function topView(elevationDegrees = 50): ViewAngle {
   return { elevation: (elevationDegrees * Math.PI) / 180, azimuth: 0 };
 }
 
+/**
+ * 아이소메트릭 시점: 탑뷰와 같은 높이에서 내려다보되 수직축으로 45도 돌린다.
+ * 지면의 X·Z축이 화면에서 대각선으로 보여, 대각선 네 방향(앞-오른쪽, 앞-왼쪽, 뒤-오른쪽, 뒤-왼쪽)으로 그린 캐릭터와 맞는다.
+ * 카메라는 남서쪽 위에 있어 건물의 남쪽(+Z)과 서쪽(-X) 면이 보인다.
+ */
+export function isoView(elevationDegrees = 50, azimuthDegrees = -45): ViewAngle {
+  return { elevation: (elevationDegrees * Math.PI) / 180, azimuth: (azimuthDegrees * Math.PI) / 180 };
+}
+
 /** 장면에서 카메라를 향하는 단위 벡터. */
 export function towardCamera(elevation = VIEW.elevation, azimuth = VIEW.azimuth): Vec3 {
   return {

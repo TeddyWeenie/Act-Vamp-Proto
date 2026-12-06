@@ -3,6 +3,7 @@ import type { DebugProbe } from './game/DebugProbe';
 import { GameFactory } from './game/GameFactory';
 import { QuarterStaging } from './game/staging/QuarterStaging';
 import type { Staging } from './game/staging/Staging';
+import { IsoStaging } from './game/staging/IsoStaging';
 import { TopStaging } from './game/staging/TopStaging';
 import { TOWN_TOP_PROPS } from './data/town';
 import { DEFAULT_FORMATION } from './game/logic/formation';
@@ -80,7 +81,8 @@ const front = skipTitle
       },
     });
 if (front) score.hold('title');
-// 기본은 비스듬한 탑뷰 50도. &pitch=45처럼 내려다보는 각도를 바꿔 볼 수 있고, ?view=quarter를 붙이면 예전 45도 쿼터뷰로 비교해 볼 수 있다.
+// 기본은 50도로 내려다보고 45도 돌린 아이소메트릭 시점. &pitch=45처럼 내려다보는 각도를 바꿔 볼 수 있고,
+// ?view=top을 붙이면 돌리지 않은 예전 탑뷰, ?view=quarter를 붙이면 더 예전의 45도 쿼터뷰로 비교해 볼 수 있다.
 // 기본 화면은 "같은 빛과 같은 공기"를 덧입힌다: 그늘에서 어두워지는 캐릭터, 화면 전체 렌즈 효과, 빛 입자, 앞쪽 소품.
 // ?air=off를 붙이면 그 효과와 소품을 빼고 비교해 볼 수 있다.
 const air = params.get('air') !== 'off';
@@ -90,7 +92,7 @@ const staging = createStaging(params, air);
 const base = createLook(params, staging.heroHeight);
 const look = air ? new AtmosphereLook(base, staging.bounds) : base;
 
-// 이야기는 기본 구도(탑뷰)의 마을 배치에 맞춰 놓았다. 예전 쿼터뷰는 비교용이라 빈 마을만 보여 준다.
+// 이야기는 기본 구도(아이소메트릭)와 탑뷰가 함께 쓰는 광장 자리에 맞춰 놓았다. 예전 쿼터뷰는 비교용이라 빈 마을만 보여 준다.
 const story = params.get('view') === 'quarter' ? null : createStory(screens, front ?? new AutoContinue());
 
 // 전투 밸런스 시뮬레이터(/balance)에서 「게임에 적용」한 수치가 있으면 그 수치로 싸운다(data/party.ts가 켜질 때 읽음).
@@ -122,7 +124,10 @@ new GameFactory(canvas, look, staging, story, {
 function createStaging(query: URLSearchParams, withProps: boolean): Staging {
   if (query.get('view') === 'quarter') return new QuarterStaging();
   const pitch = Number(query.get('pitch'));
-  return new TopStaging(pitch >= 30 && pitch <= 80 ? pitch : undefined, withProps ? TOWN_TOP_PROPS : []);
+  const elevation = pitch >= 30 && pitch <= 80 ? pitch : undefined;
+  const props = withProps ? TOWN_TOP_PROPS : [];
+  if (query.get('view') === 'top') return new TopStaging(elevation, props);
+  return new IsoStaging(elevation, props);
 }
 
 function createStory(parent: HTMLElement, title: TitleScreen): Story {

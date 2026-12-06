@@ -25,7 +25,7 @@ src/
     states/                캐릭터의 행동 상태: 대기, 걷기, 공격
     control/               캐릭터를 조종하는 방법: 키보드, 클릭, 플레이어, 연출(Scripted), 갈아 끼우기(Switch), 따라 걷기(Trail, Escort)
     systems/               여러 객체에 걸친 규칙: 충돌 지도, 가림 검사, 카메라 초점
-    staging/               카메라 구도와 그에 딸린 그림·배치의 묶음: Staging, QuarterStaging, TopStaging
+    staging/               카메라 구도와 그에 딸린 그림·배치의 묶음: Staging, IsoStaging(기본, 45도 돌린 아이소메트릭), TopStaging(?view=top), QuarterStaging(?view=quarter)
     story/                 이야기 진행: StoryDirector, 장면(TalkScene, ResultScene, PassageScene, ForgeScene), 자리(Hotspot), 화면 약속(screens), 제1장 조립(Chapter1Story), 대장간 조립(ForgeWing), 마을 주민·곁가지 전투 조립(VillageWing)
     battle/                그 자리 전투의 연출: BattleScene, BattleActor(아군·적), Arena, StrikeStyle(공격 방식), ImpactDirector(타격감)
     logic/                 계산만 하는 순수 함수(방향, 충돌, 가림, 프레임, 그림자 모양, 전투 대형)
@@ -98,7 +98,7 @@ BaseLook (추상)
 - **행동 상태**: `Character`는 지금 상태의 `update`를 부를 뿐이고, 대기·걷기·공격이 각자 다르게 움직이며 다음 상태를 돌려줍니다. 피격, 시전, 쓰러짐은 상태 클래스를 더하면 됩니다.
 - **조종**: `MoveSource`를 구현한 `KeyboardMove`와 `PointerMove`를 `PlayerController`가 우선순위대로 묶습니다. 길 찾기나 AI도 같은 인터페이스로 들어옵니다.
 - **화면 느낌**: `SceneLook`을 구현한 `FlatLook`(기본. 선 없이 텍스처 색 그대로), `InkLook`(`FlatLook`을 이어받아 건물 테두리 선만 더함, `?look=ink`), `CartoonSceneLook`(비교용)을 갈아 끼웁니다. 기본 화면은 고른 화면 느낌을 `AtmosphereLook`으로 감싸 빛 효과를 덧입히고(`?air=off`로 끔), 이 조립은 `src/main.ts`에서만 합니다. 건물은 `look.dress(model)`로 겉모습을 입고 불투명도만 알려 주며, `Game`은 `look.render(...)`에 그리기를 맡깁니다. 주소에 `?look=cartoon`을 붙이면 카툰 화면으로 바뀝니다.
-- **카메라 구도**: `Staging`을 구현한 `TopStaging`(기본, 비스듬한 탑뷰 50도)과 `QuarterStaging`(예전 45도 쿼터뷰, 비교용)을 갈아 끼웁니다. 구도마다 카메라 각도, 보는 거리, 그 각도에 맞게 그린 주인공, 보기 좋은 마을 배치가 함께 바뀌므로 한 묶음으로 둡니다. 주소에 `?view=quarter`를 붙이면 쿼터뷰로 바뀝니다.
+- **카메라 구도**: `Staging`을 구현한 `IsoStaging`(기본, 50도로 내려다보고 45도 돌린 아이소메트릭), `TopStaging`(돌리지 않은 탑뷰, `?view=top`), `QuarterStaging`(예전 45도 쿼터뷰, 비교용)을 갈아 끼웁니다. 대형, 싸움터, 이펙트, 방은 카메라를 돌린 각(`azimuth`)을 받아 화면 기준으로 자리를 잡으므로 어느 구도에서나 아군은 화면 왼쪽, 적은 오른쪽에 섭니다. 구도마다 카메라 각도, 보는 거리, 그 각도에 맞게 그린 주인공, 보기 좋은 마을 배치가 함께 바뀌므로 한 묶음으로 둡니다. 주소에 `?view=quarter`를 붙이면 쿼터뷰로 바뀝니다.
 - **방향 정하기**: `FacingRule`을 구현한 `DiagonalFacing`(앞 3/4·뒤 3/4 두 그림)과 `CardinalFacing`(앞·뒤·왼쪽·오른쪽 네 그림)을 캐릭터가 넘겨받아 씁니다. 그림 이름을 고르는 일은 `Hero`와 `CardinalHero`가 각자 `clipFor`로 맡습니다.
 - **월드**: 모든 `Entity`를 한 줄로 세워 같은 `update`를 부릅니다.
 - **전투 명령**: `Battle`은 차례가 온 아군이 가진 `Command`의 `perform`을 부를 뿐이고, 관통인지 파쇄인지 수복인지는 각 명령 클래스가 처리합니다. 새 기술은 클래스를 더하고 `data/party.ts`의 목록에 넣습니다.

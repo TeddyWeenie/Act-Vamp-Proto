@@ -34,10 +34,13 @@ export interface RoomSpec {
 /** 옆벽 기둥의 두께와 색. 위에서 내려다보면 방을 감싸는 어두운 테두리로 보인다. */
 const SIDE_THICKNESS = 0.5;
 const SIDE_COLOR = 0x3a2820;
+/** 카메라 쪽 옆벽을 낮춰 세울 때의 높이. 방의 테두리만 보이고 안의 캐릭터와 가구는 가리지 않는다. */
+const NEAR_SIDE_HEIGHT = 0.35;
 
 /**
  * 건물 안의 방(인형의 집처럼 앞이 트인 방). 바닥, 안쪽 벽, 좌우 벽 기둥으로 이루어진다.
  * 카메라가 앞쪽 위에서 내려다보므로 앞벽은 세우지 않는다. 앞벽이 있으면 방 안의 캐릭터를 가린다.
+ * 카메라를 옆으로 돌린 시점(아이소메트릭)에서는 카메라 쪽 옆벽도 방 안을 가리므로 문턱 높이로 낮춘다.
  * 걸을 수 있는 구역(walkArea)을 알려 주면 월드가 충돌 지도에 따로 떨어진 구역으로 등록한다.
  */
 export class Room extends Entity implements WalkArea {
@@ -48,6 +51,8 @@ export class Room extends Entity implements WalkArea {
     floor: Texture,
     wall: Texture,
     look: GroundLook,
+    /** 카메라를 수직축으로 돌린 각(라디안). 0이 아니면 카메라 쪽 옆벽을 낮춘다. */
+    azimuth = 0,
   ) {
     super(new Group());
     const { centre, width, depth, wallHeight } = spec;
@@ -70,14 +75,14 @@ export class Room extends Entity implements WalkArea {
     this.root.add(wallMesh);
 
     const sideMaterial = new MeshBasicMaterial({ color: SIDE_COLOR });
+    // 카메라가 있는 쪽(-1 왼쪽, 1 오른쪽, 0 정면). 화면 가로세로가 지면 축과 나란하면 양쪽 다 높게 세운다.
+    const nearSide = Math.abs(Math.sin(azimuth)) < 1e-6 ? 0 : Math.sign(Math.sin(azimuth));
     for (const side of [-1, 1]) {
-      const post = new Mesh(
-        new BoxGeometry(SIDE_THICKNESS, wallHeight, depth + SIDE_THICKNESS),
-        sideMaterial,
-      );
+      const height = side === nearSide ? NEAR_SIDE_HEIGHT : wallHeight;
+      const post = new Mesh(new BoxGeometry(SIDE_THICKNESS, height, depth + SIDE_THICKNESS), sideMaterial);
       post.position.set(
         centre.x + side * (width / 2 + SIDE_THICKNESS / 2),
-        wallHeight / 2,
+        height / 2,
         centre.z - SIDE_THICKNESS / 2,
       );
       this.root.add(post);

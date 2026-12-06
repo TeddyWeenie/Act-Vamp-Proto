@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { groundToScreen, inputToGround, screenRight, screenUp, towardCamera } from '../src/game/logic/view';
+import {
+  groundToScreen,
+  inputToGround,
+  isoView,
+  screenRight,
+  screenUp,
+  topView,
+  towardCamera,
+} from '../src/game/logic/view';
 
 const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
 
@@ -39,5 +47,19 @@ describe('고정 쿼터뷰 방향', () => {
     const up = groundToScreen(inputToGround(0, 1));
     close(up.right, 0);
     close(up.up, 1);
+  });
+
+  it('아이소메트릭 시점은 탑뷰와 같은 높이에서 45도 돌려, 지면의 축이 화면에서 대각선으로 보인다', () => {
+    const iso = isoView();
+    close(iso.elevation, topView().elevation);
+    close(Math.abs(iso.azimuth), Math.PI / 4);
+    // 카메라는 남서쪽 위에 있다(건물의 남쪽과 서쪽 면이 보인다).
+    const eye = towardCamera(iso.elevation, iso.azimuth);
+    expect(eye.x).toBeLessThan(0);
+    expect(eye.z).toBeGreaterThan(0);
+    // 지면의 +X로 걸으면 화면에서 오른쪽 위 대각선으로 간다.
+    const east = groundToScreen({ x: 1, z: 0 }, iso.azimuth);
+    close(east.right, Math.SQRT1_2);
+    close(east.up, Math.SQRT1_2);
   });
 });
