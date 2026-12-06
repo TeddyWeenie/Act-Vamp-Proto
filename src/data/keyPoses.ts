@@ -16,7 +16,7 @@ export const KEY_POSE_CELL = {
 } as const;
 
 /** 앞-오른쪽 첫 칸(전투 대기)의 머리 꼭대기~땅 높이(px, 776px 칸 기준). 같은 화소 크기라 서로 견줄 수 있다. */
-export const KEY_POSE_FIGURE_PX = { wolf: 348, lucien: 320, eda: 317 } as const;
+export const KEY_POSE_FIGURE_PX = { wolf: 348, lucien: 324, eda: 317 } as const;
 
 export type Diagonal = 'fr' | 'fl' | 'br' | 'bl';
 export const DIAGONALS: readonly Diagonal[] = ['fr', 'fl', 'br', 'bl'];
