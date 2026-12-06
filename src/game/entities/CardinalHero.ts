@@ -1,4 +1,4 @@
-import type { CardinalClip } from '../../data/sprites';
+import type { CardinalClip, DiagonalAttackClip } from '../../data/sprites';
 import type { WalkableSpace, SpriteAnimator } from '../capabilities';
 import type { CharacterController } from '../control/controller';
 import { CardinalFacing, type FacingRule } from '../logic/facing';
@@ -24,6 +24,12 @@ const CLIPS: Readonly<Record<Stance, DirectionClips>> = {
   run: { front: 'frontWalk', back: 'backWalk', left: 'leftRun', right: 'rightRun' },
 };
 
+/** [앞|뒤][오른쪽|왼쪽] 대각선의 공격 그림. */
+const DIAGONAL_ATTACKS: readonly (readonly DiagonalAttackClip[])[] = [
+  ['frAttack', 'flAttack'],
+  ['brAttack', 'blAttack'],
+];
+
 /**
  * 앞, 뒤, 왼쪽, 오른쪽 그림을 따로 쓰는 주인공. 위아래좌우 네 방향을 본다.
  * 옆모습을 뒤집어 쓰지 않으므로 무기를 든 손이 방향이나 동작에 따라 바뀌지 않는다.
@@ -43,6 +49,9 @@ export class CardinalHero extends Character<CardinalClip> {
   }
 
   protected clipFor(pose: Stance, facing: Readonly<Facing>): CardinalClip {
+    // 공격은 대각선 쪽을 보고 있으면 그 대각선의 키 포즈 그림을 쓴다(아이소메트릭 전투). 다른 자세는 아직 네 방향 그림뿐이다.
+    if (pose === 'attack' && facing.diagonal)
+      return DIAGONAL_ATTACKS[facing.diagonal.back ? 1 : 0][facing.diagonal.left ? 1 : 0];
     const views = CLIPS[pose];
     if (facing.side) return facing.left ? views.left : views.right;
     return facing.back ? views.back : views.front;

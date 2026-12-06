@@ -1,4 +1,4 @@
-import { CELL } from './sprites';
+import { CELL } from './spriteCell';
 
 /**
  * 3D 모델을 50도 위 대각선 네 방향(앞-오른쪽 fr, 앞-왼쪽 fl, 뒤-오른쪽 br, 뒤-왼쪽 bl)에서 렌더한

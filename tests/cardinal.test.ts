@@ -180,6 +180,22 @@ describe('4방향 주인공', () => {
     second.attack();
     expect(second.sprite.clip).toBe('backAttack');
   });
+
+  it('대각선 쪽을 보고 공격하면 그 대각선의 공격 그림을 쓴다', () => {
+    const cases: [number, number, CardinalClip][] = [
+      [1, -1, 'frAttack'],
+      [-1, -1, 'flAttack'],
+      [1, 1, 'brAttack'],
+      [-1, 1, 'blAttack'],
+    ];
+    for (const [ix, iy, clip] of cases) {
+      const { sprite, walk, stop, attack } = setup();
+      walk(ix, iy);
+      stop();
+      attack();
+      expect(sprite.clip).toBe(clip);
+    }
+  });
 });
 
 describe('맞았을 때 움찔하기', () => {
@@ -228,6 +244,17 @@ describe('탑뷰 시안 스프라이트 표', () => {
       const expected = name.startsWith('left') ? 'left' : name.startsWith('right') ? 'right' : 'center';
       expect(clip.faces).toBe(expected);
     }
+  });
+
+  it('대각선 네 방향 공격은 같은 길이·빠르기이고 서로 다른 칸을 쓴다', () => {
+    const diag = (['fr', 'fl', 'br', 'bl'] as const).map((d) => LUCIEN_CARDINAL.clips[`${d}Attack`]);
+    for (const clip of diag) {
+      expect(clip.frames).toBe(diag[0]!.frames);
+      expect(clip.fps).toBe(diag[0]!.fps);
+      expect(clip.loop).toBe(false);
+      expect(clip.impact).toBeDefined();
+    }
+    expect(new Set(diag.map((c) => c.url)).size).toBe(4);
   });
 
   it('왼쪽과 오른쪽은 서로 다른 그림 파일을 쓴다', () => {

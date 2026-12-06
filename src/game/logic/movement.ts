@@ -82,6 +82,23 @@ export interface Facing {
   left: boolean;
   /** 옆모습 그림을 쓰는 중이면 true. 앞·뒤·옆 그림을 따로 두는 4방향 방식에서만 쓴다. */
   side?: boolean;
+  /**
+   * 화면에서 대각선 쪽을 볼 때 그 대각선(뒤쪽인지, 왼쪽인지). 대각선에서 많이 벗어나면(거의 가로나 세로) 없다.
+   * 대각선 네 방향 그림(공격 키 포즈)을 가진 인물이 어느 그림을 쓸지 고를 때 쓴다.
+   */
+  diagonal?: { readonly back: boolean; readonly left: boolean };
+}
+
+/**
+ * 가로·세로 가운데 작은 성분이 길이의 이만큼은 되어야 대각선으로 본다(약 22~68도).
+ * 전투에서 대형이 조금 어긋나 서거나 비켜 서서 때려도 같은 대각선 그림을 쓰게 하는 너비다.
+ */
+const DIAGONAL_SHARE = 0.38;
+
+function diagonalOf(right: number, up: number): Facing['diagonal'] {
+  const length = Math.hypot(right, up);
+  if (Math.min(Math.abs(right), Math.abs(up)) < DIAGONAL_SHARE * length) return undefined;
+  return { back: up > 0, left: right < 0 };
 }
 
 /**
@@ -112,8 +129,9 @@ export function cardinalFacingFromMove(
   const along = Math.abs(up);
   if (Math.hypot(across, along) < 1e-6) return previous;
   const side = previous.side ? across * keep >= along : across > along * keep;
-  if (side) return { back: previous.back, left: right < 0, side: true };
-  return { back: up > 0, left: previous.left, side: false };
+  const diagonal = diagonalOf(right, up);
+  if (side) return { back: previous.back, left: right < 0, side: true, diagonal };
+  return { back: up > 0, left: previous.left, side: false, diagonal };
 }
 
 /** 화면 가로·세로 성분이 이만큼(큰 쪽에 견준 비율) 안으로 같으면 딱 대각선으로 본다. */
@@ -128,7 +146,7 @@ export function cardinalFacingToward(dir: Vec2, previous: Facing, azimuth = VIEW
   const across = Math.abs(right);
   const along = Math.abs(up);
   if (across > 1e-6 && Math.abs(across - along) <= DIAGONAL_TOLERANCE * Math.max(across, along)) {
-    return { back: up > 0, left: right < 0, side: true };
+    return { back: up > 0, left: right < 0, side: true, diagonal: diagonalOf(right, up) };
   }
   return cardinalFacingFromMove(dir, previous, azimuth);
 }

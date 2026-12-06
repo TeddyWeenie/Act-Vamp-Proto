@@ -1,3 +1,4 @@
+import { LUCIEN_CARDINAL, type CardinalClip } from '../../data/sprites';
 import {
   AFTER_BOSS,
   ARCHIVIST_AFTER,
@@ -116,11 +117,17 @@ export class Chapter1Story implements Story, ExploreListener {
       close: new CloseStrike(kit.effects),
       far: new CastStrike(kit.effects),
     };
-    // 키 포즈로 만든 공격 그림(볼프)은 그 그림의 임팩트 칸에 맞는다. 몸놀림만 먼저 시험하려고 베기 자국은 아직 붙이지 않는다.
+    // 키 포즈로 만든 공격 그림은 그 그림의 임팩트(발사) 칸에 맞는다. 대각선 대형(아이소메트릭)에서는 대각선 그림을,
+    // 좌우 대형(탑뷰)에서는 오른쪽 그림을 쓰므로 그 그림의 시간을 본다. 대각선 네 그림은 칸 시간이 같다.
+    const attackClip: CardinalClip = this.formation.axis === 'diagonal' ? 'frAttack' : 'rightAttack';
+    // 볼프는 몸놀림만 먼저 시험하려고 베기 자국을 아직 붙이지 않는다.
     const companionStyle = (spec: CompanionSpec): StrikeStyle => {
-      const lead = impactTime(spec.sheet.clips.rightAttack);
-      return spec.reach === 'close' && lead !== null ? new CloseStrike(null, lead) : styles[spec.reach];
+      const lead = impactTime(spec.sheet.clips[attackClip]);
+      if (lead === null) return styles[spec.reach];
+      return spec.reach === 'close' ? new CloseStrike(null, lead) : new CastStrike(kit.effects, lead);
     };
+    const heroLead = impactTime(LUCIEN_CARDINAL.clips[attackClip]);
+    const heroStyle = heroLead === null ? styles[HERO_REACH] : new CloseStrike(kit.effects, heroLead);
     // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
     const enter = (body: Character<string>, lead: ScriptedController, style: StrikeStyle): Performer => {
       world.add(body);
@@ -164,7 +171,7 @@ export class Chapter1Story implements Story, ExploreListener {
         ? {
             body: hero,
             lead: kit.heroLead,
-            style: styles[HERO_REACH],
+            style: HERO_REACH === 'close' ? heroStyle : styles[HERO_REACH],
             // 리시엔의 고유 기술(숫자 2): 혈월 찌르기.
             skills: { skill: new BloodMoonThrust(kit.effects) },
           }

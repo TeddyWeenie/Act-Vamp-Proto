@@ -67,13 +67,17 @@ export class CloseStrike implements StrikeStyle {
 
 /** 원거리 공격: 제자리에서 술식을 그리고, 대상마다 룬 탄을 하나씩 날려 모두 닿으면 맞는다. */
 export class CastStrike implements StrikeStyle {
-  constructor(private readonly effects: BattleEffects) {}
+  constructor(
+    private readonly effects: BattleEffects,
+    /** 쏘기 시작해서 탄이 나가는 순간까지(초). 키 포즈로 만든 발사 그림은 그 그림의 발사 칸에 맞춘다. */
+    private readonly lead = STRIKE_LEAD,
+  ) {}
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     return [
       () => {
         attacker.strike();
-        return STRIKE_LEAD;
+        return this.lead;
       },
       () => {
         const flights = targets.map((target) => this.effects.launch(attacker.muzzle, target.chest));

@@ -1,12 +1,21 @@
 import type { Clip } from '../game/logic/animation';
 import type { Pose } from '../game/states/characterStates';
 
-/** 아틀라스 한 칸의 크기(px). tools/slice.py가 이 규격으로 잘라 낸다. */
-export const CELL = 512;
-/** 칸 아래에서 발 기준선까지의 여백(px). */
-export const FOOT_MARGIN = 24;
-/** 칸 안에서 캐릭터가 차지하는 최대 높이(px). */
-export const FIGURE_HEIGHT = CELL - FOOT_MARGIN * 2;
+import {
+  DIAGONALS,
+  EDA_CAST_KEYS,
+  KEY_POSE_CELL,
+  KEY_POSE_FIGURE_PX,
+  LUCIEN_THRUST_KEYS,
+  WOLF_SLASH_KEYS,
+  keyPoseUrl,
+  type Diagonal,
+  type KeyPoseStrip,
+} from './keyPoses';
+import { CELL } from './spriteCell';
+
+// 칸 규격은 keyPoses.ts와 함께 쓰므로 따로 두고(서로 부르는 고리를 피함), 예전처럼 여기서도 꺼내 쓸 수 있게 한다.
+export { CELL, FIGURE_HEIGHT, FOOT_MARGIN } from './spriteCell';
 
 export interface SpriteClip extends Clip {
   url: string;
@@ -82,7 +91,48 @@ export type CardinalClip =
   | 'rightAttack'
   | 'rightHurt'
   | 'leftRun'
-  | 'rightRun';
+  | 'rightRun'
+  | DiagonalAttackClip;
+
+/** 대각선 네 방향 공격 그림의 이름(앞-오른쪽, 앞-왼쪽, 뒤-오른쪽, 뒤-왼쪽). 아이소메트릭 전투에서 바라보는 대각선에 맞춰 쓴다. */
+export type DiagonalAttackClip = 'frAttack' | 'flAttack' | 'brAttack' | 'blAttack';
+
+/** 대각선 방향과 그 공격 그림 이름. */
+export const DIAGONAL_ATTACK: Readonly<Record<Diagonal, DiagonalAttackClip>> = {
+  fr: 'frAttack',
+  fl: 'flAttack',
+  br: 'brAttack',
+  bl: 'blAttack',
+};
+
+/**
+ * 3D로 렌더한 키 포즈 띠를 대각선 네 방향 공격 그림으로 만든다. 어느 방향도 뒤집지 않는다(faces: 'center').
+ * idleFigurePx는 그 인물의 기존 대기 그림(512px 칸)에서 머리 꼭대기~땅 높이, figurePx는 키 포즈 첫 칸의 같은 높이다.
+ * 둘을 맞춰 공격할 때 키가 튀지 않게 한다.
+ */
+function diagonalAttacks(
+  strip: KeyPoseStrip,
+  idleFigurePx: number,
+  figurePx: number,
+): Record<DiagonalAttackClip, SpriteClip> {
+  const scale = ((idleFigurePx / CELL) * 776) / figurePx;
+  const clip = (dir: Diagonal): SpriteClip => ({
+    url: keyPoseUrl(strip, dir),
+    faces: 'center',
+    frames: strip.frames,
+    fps: 12,
+    loop: false,
+    holds: strip.holds,
+    impact: strip.impact,
+    scale,
+    cellAspect: KEY_POSE_CELL.cellAspect,
+    footMargin: KEY_POSE_CELL.footMargin,
+  });
+  return Object.fromEntries(DIAGONALS.map((dir) => [DIAGONAL_ATTACK[dir], clip(dir)])) as Record<
+    DiagonalAttackClip,
+    SpriteClip
+  >;
+}
 
 const lucienTop = (file: string) => `/assets/sprites/lucien-top/${file}.webp`;
 
@@ -145,6 +195,8 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
       scale: 0.893,
       cellAspect: 640 / CELL,
     },
+    // 레이피어 찌르기 키 포즈 7장(대각선 네 방향). 대기 그림의 키(457px)에 맞춘다.
+    ...diagonalAttacks(LUCIEN_THRUST_KEYS, 457, KEY_POSE_FIGURE_PX.lucien),
   },
 };
 
@@ -165,6 +217,8 @@ function companionSheet(
   runs = false,
   /** 방향마다 따로 렌더한 공격 그림. 있으면 오른쪽 그림 하나를 모든 방향에 쓰는 대신 이것을 쓴다. */
   attacks?: Readonly<Record<'frontAttack' | 'backAttack' | 'leftAttack' | 'rightAttack', SpriteClip>>,
+  /** 대각선 네 방향 공격 그림. 없으면 옆 공격 그림을 대각선에도 쓴다(앞쪽 대각선은 그 옆, 뒤쪽은 뒤 공격). */
+  diagonal?: Readonly<Record<DiagonalAttackClip, SpriteClip>>,
 ): SpriteSheet<CardinalClip> {
   const file = (name: string) => `/assets/sprites/${folder}/${name}.webp`;
   const scale = (clip: CardinalClip) => scales[clip] ?? 1;
@@ -204,6 +258,12 @@ function companionSheet(
         : { url: file('right-walk'), faces: 'right', ...walkLoop, scale: scale('rightWalk') },
       // 동료의 맞는 그림은 아직 없어 이 칸은 쓰이지 않는다(CardinalHero의 hasHurtArt가 false). 그림 표의 약속을 지키려 넣어 둔다.
       rightHurt: { url: file('right-idle'), faces: 'right', ...wince, scale: scale('rightIdle') },
+      ...(diagonal ?? {
+        frAttack: attacks?.rightAttack ?? attack(),
+        flAttack: attacks?.leftAttack ?? attack(),
+        brAttack: attacks?.backAttack ?? attack(),
+        blAttack: attacks?.backAttack ?? attack(),
+      }),
     },
   };
 }
@@ -245,10 +305,21 @@ export const WOLF_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
     frontAttack: wolfSlash('fr', 'center'),
     backAttack: wolfSlash('br', 'center'),
   },
+  // 아이소메트릭 전투에서는 바라보는 대각선의 그림을 그대로 쓴다. 대기 그림의 키(456px)에 맞춘다.
+  diagonalAttacks(WOLF_SLASH_KEYS, 456, KEY_POSE_FIGURE_PX.wolf),
 );
 
 /** 에다(종이 오리기). 지팡이는 어느 방향에서나 오른손에 든다. 리시엔보다 조금 작다. */
-export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet('eda', 2.2, {}, 768 / CELL);
+export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
+  'eda',
+  2.2,
+  {},
+  768 / CELL,
+  false,
+  undefined,
+  // 지팡이 발사 키 포즈 6장(대각선 네 방향). 대기 그림의 키(454px)에 맞춘다.
+  diagonalAttacks(EDA_CAST_KEYS, 454, KEY_POSE_FIGURE_PX.eda),
+);
 
 /** 방향 없이 자세마다 그림 하나를 쓰는 인물(적, 대장장이)의 그림 이름. 기본 자세에 달리기를 더한다. */
 export type FigureClip = Pose | 'run';
