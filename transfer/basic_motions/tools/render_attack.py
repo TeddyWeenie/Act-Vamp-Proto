@@ -1,0 +1,416 @@
+﻿# Renders a Tripo-rigged chibi (no bought animation) in stepped attack key poses, 4 diagonal directions,
+# from a 50-degree-down ortho camera. Same camera, cel look, head-card and weapon-layer method as
+# volf3d/blender/render_keys.py, but every pose is built from the rest A-pose with analytic IK.
+# usage: blender -b --python render_attack.py -- <rigged.glb> <outdir> <cel|check> <keys: thrust|cast|rest>
+# env: VOLF_ORTHO (2.1), VOLF_RESK (2), VOLF_NOHEAD=1, VOLF_HEADS=<heads dir>, VOLF_LOGONLY=1
+import bpy, sys, os, math
+from mathutils import Vector, Matrix, Quaternion
+from bpy_extras.object_utils import world_to_camera_view
+
+args = sys.argv[sys.argv.index("--") + 1:]
+GLB, OUT, MODE, KEYSET = args[0], os.path.abspath(args[1]), args[2], args[3]
+# basic motions (same scene, look, weapon and head handling as the attack keys):
+#   "combat:<thrust|cast>"  combat idle = that attack's first key ("전투 대기") + a small breath, VOLF_BREATH="n,hip_drop,chest_deg"
+#   "clip:<name>"           poses from a Tripo clip VOLF_CLIP=<glb>, VOLF_CLIP_RANGE="c0,c1,n" (action frames, one cycle),
+#                           Hip x/y pinned to rest (in place, height kept); VOLF_LOOPFIX=1 bends the cycle end onto its start;
+#                           VOLF_GRIP_KEYS=<thrust|cast> puts that attack's weapon in the right hand with its first-key grip
+MOTION, OUTNAME = None, KEYSET
+if KEYSET.startswith("combat:"): MOTION, KEYSET, OUTNAME = "combat", KEYSET[7:], "combat"
+elif KEYSET.startswith("clip:"): MOTION, OUTNAME, KEYSET = "clip", KEYSET[5:], os.environ.get("VOLF_GRIP_KEYS", "rest")
+os.makedirs(OUT, exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__))
+ORTHO = float(os.environ.get("VOLF_ORTHO", "2.1"))
+RESK = float(os.environ.get("VOLF_RESK", "2"))
+RES = round(round(256 / 1.2 * ORTHO) * RESK)
+DIRS = eval(os.environ["VOLF_DIRS"]) if "VOLF_DIRS" in os.environ else {"FL": 45, "FR": 135, "BL": -45, "BR": -135}
+LOGONLY = os.environ.get("VOLF_LOGONLY") == "1"
+NOHEAD = os.environ.get("VOLF_NOHEAD", "0") == "1"
+
+# ---------------------------------------------------------------- key tables
+# Armature space: forward -X, character's right +Y, up +Z.
+# R/L hand = (direction from that shoulder, reach as a fraction of the full arm length)
+# weapon axis = direction the weapon points (rapier: pommel->tip, staff: foot->crystal)
+# yaw deg (+ = turn left, brings the right shoulder forward), lean deg (+ = forward), hip drop,
+# step = (right foot forward, left foot forward) in units, weapon scale multiplier.
+K = lambda name, ms, R, ax, L, yaw, lean, drop, step, ws=1.0, hit=False, shout=False: dict(
+    name=name, ms=ms, R=R, ax=ax, L=L, yaw=yaw, lean=lean, drop=drop, step=step, ws=ws, hit=hit, shout=shout)
+KEYS = {
+    # Lucien: one-handed rapier thrust, right foot leads (fencing lunge)
+    "thrust": [
+        K("전투 대기", 60,   ((-0.70, 0.20, -0.68), 0.85), (-0.88, -0.12, -0.22), ((0.45, -0.45, 0.77), 0.95), 25,  3, 0.020, (0.06, -0.03)),
+        K("당김", 120,       ((0.15, 0.55, -0.82), 0.70),  (-0.96, -0.06, 0.05),  ((0.45, -0.45, 0.77), 0.95), 15, -3, 0.045, (0.06, -0.03)),
+        K("팔 먼저", 40,     ((-1.0, -0.06, -0.10), 1.0),  (-1.0, -0.05, -0.05),  ((0.55, -0.50, 0.60), 0.95), 30,  4, 0.030, (0.06, -0.03), shout=True),
+        K("런지", 100,       ((-1.0, -0.05, -0.04), 1.0),  (-1.0, -0.03, -0.02),  ((0.70, -0.50, -0.30), 1.0), 35, 14, 0.070, (0.20, -0.06), ws=1.10, hit=True, shout=True),
+        K("유지", 80,        ((-1.0, -0.05, -0.06), 1.0),  (-1.0, -0.03, -0.04),  ((0.70, -0.50, -0.30), 1.0), 35, 12, 0.068, (0.20, -0.06), ws=1.10, shout=True),
+        K("회복", 120,       ((-0.85, 0.10, -0.45), 0.90), (-0.92, -0.10, -0.15), ((0.50, -0.45, 0.50), 0.95), 28,  6, 0.040, (0.12, -0.04)),
+        K("대기로", 80,      ((-0.72, 0.18, -0.66), 0.86), (-0.88, -0.12, -0.20), ((0.45, -0.45, 0.75), 0.95), 24,  3, 0.022, (0.06, -0.03)),
+    ],
+    # Eda: staff in the right hand, ranged shot, left foot steps
+    "cast": [
+        K("전투 대기", 60,   ((-0.25, 0.75, -0.62), 0.85), (-0.12, 0.22, 0.97),   ((0.00, -0.35, -0.94), 0.95), 10,  0, 0.015, (0.00, 0.03)),
+        K("모으기", 300,     ((-0.45, 0.30, -0.60), 0.55),  (0.35, 0.35, 0.87),   ((-0.70, 0.40, -0.45), 0.65), -15, -4, 0.035, (0.00, 0.03)),
+        K("내밀기", 80,      ((-0.85, 0.00, -0.30), 0.85),  (-0.60, 0.00, 0.80),  ((0.40, -0.50, -0.60), 0.90),  0,  4, 0.030, (0.00, 0.06), shout=True),
+        K("발사", 100,       ((-1.0, 0.00, 0.00), 1.0),     (-0.95, 0.00, 0.30),  ((0.60, -0.50, -0.40), 1.0),  15, 10, 0.045, (0.00, 0.13), hit=True, shout=True),
+        K("반동", 120,       ((-0.85, 0.05, 0.10), 0.85),   (-0.55, 0.00, 0.85),  ((0.40, -0.50, -0.60), 0.90),  8,  0, 0.030, (0.00, 0.11), shout=True),
+        K("복귀", 120,       ((-0.30, 0.70, -0.65), 0.85),  (-0.18, 0.20, 0.96),  ((0.05, -0.38, -0.92), 0.95), 10,  1, 0.018, (0.00, 0.05)),
+    ],
+    "rest": [K("A자", 0, None, None, None, 0, 0, 0, (0, 0))],
+}[KEYSET]
+WEAPON = {"thrust": "rapier", "cast": "staff", "rest": os.environ.get("VOLF_WEAPON", "none")}[KEYSET]
+WEAPON_LEN = float(os.environ.get("VOLF_WEAPON_LEN", {"rapier": "0.55", "staff": "1.0"}.get(WEAPON, "1")))
+GRIP_KEY = KEYS[0]
+if MOTION == "combat":
+    _n, _drop, _deg = [float(v) for v in os.environ.get("VOLF_BREATH", "6,0.008,2").split(",")]
+    KEYS = []
+    for _i in range(int(_n)):
+        _w = (1 - math.cos(2 * math.pi * _i / _n)) / 2   # 0 -> 1 -> 0
+        KEYS.append(dict(GRIP_KEY, name="전투 대기", ms=int(os.environ.get("VOLF_MS", "150")), hit=False, shout=False,
+                         drop=GRIP_KEY["drop"] + _drop * _w, breath=_deg * _w))
+elif MOTION == "clip":
+    _c0, _c1, _n = [float(v) for v in os.environ["VOLF_CLIP_RANGE"].split(",")]
+    KEYS = [dict(name=os.environ.get("VOLF_KEYNAME", OUTNAME), ms=round(1000 / float(os.environ.get("VOLF_FPS", "12"))),
+                 hit=False, shout=False, ws=1.0, t=_c0 + (_c1 - _c0) * _i / _n, u=_i / _n) for _i in range(int(_n))]
+
+# ---------------------------------------------------------------- scene
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=GLB)
+for o in list(bpy.data.objects):
+    if o.type == "MESH" and o.parent is None: bpy.data.objects.remove(o)   # stray importer icosphere
+arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+body = next(o for o in bpy.data.objects if o.type == "MESH")
+# ---- VOLF_BACKPROJ=<concept back cut-out>: repaint the second face Tripo baked on the back (art/foes_tools/backproj.py)
+# ---- VOLF_BACKFLAT="ymax,z0,z1[;...]": flatten the fake front Tripo modelled on the upper back (art/foes_tools/backflat.py)
+if os.environ.get("VOLF_BACKFLAT"):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "foes_tools")); import backflat
+    backflat.flatten(body, [[float(v) for v in b.split(",")] for b in os.environ["VOLF_BACKFLAT"].split(";")])
+BP = None
+if os.environ.get("VOLF_BACKPROJ"):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "foes_tools")); import backproj
+    BP = backproj.prepare(arm, [body], os.path.abspath(os.environ["VOLF_BACKPROJ"]))
+if arm.animation_data: arm.animation_data.action = None
+pb = arm.pose.bones
+for p in pb: p.rotation_mode = "QUATERNION"
+CLIP_ACTION = None
+if MOTION == "clip":
+    _before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.environ["VOLF_CLIP"])
+    _new = [o for o in bpy.data.objects if o not in _before]
+    CLIP_ACTION = next(o for o in _new if o.type == "ARMATURE").animation_data.action
+    for o in _new: bpy.data.objects.remove(o)
+    arm.animation_data_create()
+
+if NOHEAD:
+    import bmesh
+    gi = body.vertex_groups["Head"].index
+    headv = {v.index for v in body.data.vertices if v.groups and max(v.groups, key=lambda g: g.weight).group == gi}
+    bm = bmesh.new(); bm.from_mesh(body.data); bm.faces.ensure_lookup_table()
+    kill = [f for f in bm.faces if sum(v.index in headv for v in f.verts) * 2 > len(f.verts)]
+    bmesh.ops.delete(bm, geom=kill, context="FACES"); bm.to_mesh(body.data); bm.free()
+
+# ---- VOLF_COLLAR="cx,rx,ry,z0,z1[,gap,flare]": standing coat collar the body lacks (art/foes_tools/collar.py)
+if os.environ.get("VOLF_COLLAR"):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "foes_tools")); import collar
+    collar.add(arm, os.environ.get("VOLF_COLLAR_BONE", "Spine02"), *[float(v) for v in os.environ["VOLF_COLLAR"].split(",")], cap=float(os.environ.get("VOLF_COLLAR_CAP", "0")))
+
+pivot = bpy.data.objects.new("pivot", None); bpy.context.collection.objects.link(pivot)
+arm.parent = pivot
+# uniform body scale about the foot point (ground origin): the 2D head stays the same size, so this sets head:body.
+# weapons ride on arm.matrix_world, so they scale with the body and stay in the hand.
+BODY_SCALE = float(os.environ.get("VOLF_BODY_SCALE", "1"))
+pivot.scale = (BODY_SCALE,) * 3
+sc = bpy.context.scene
+sc.render.resolution_x = sc.render.resolution_y = RES
+sc.render.film_transparent = True
+sc.view_settings.view_transform = "Standard"
+sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 16; sc.cycles.use_denoising = False
+
+cam_d = bpy.data.cameras.new("cam"); cam_d.type = "ORTHO"; cam_d.ortho_scale = ORTHO
+cam = bpy.data.objects.new("cam", cam_d); sc.collection.objects.link(cam); sc.camera = cam
+pitch = math.radians(50); target = Vector((0, 0, 0.5))
+cam.location = target + Vector((0, -math.cos(pitch) * 5, math.sin(pitch) * 5))
+cam.rotation_euler = (math.radians(90) - pitch, 0, 0)
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 3.0
+sc.collection.objects.link(sun); sun.rotation_euler = (math.radians(40), math.radians(-25), math.radians(-30))
+world = bpy.data.worlds.new("w"); sc.world = world; world.use_nodes = True
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+
+# ---------------------------------------------------------------- weapon
+weapon = scabbard = None
+if WEAPON != "none":
+    blend = os.path.join(HERE, "rapier.blend") if WEAPON == "rapier" else os.path.join(HERE, "..", "..", "eda3d", "blender", "staff.blend")
+    blend = os.environ.get("VOLF_WEAPON_BLEND", blend)
+    with bpy.data.libraries.load(blend) as (src, dst): dst.objects = list(src.objects)
+    for o in dst.objects: sc.collection.objects.link(o)
+    weapon = bpy.data.objects["Rapier" if WEAPON == "rapier" else "Staff"]
+    scabbard = bpy.data.objects.get("Scabbard")
+    for m in bpy.data.materials:   # no environment to reflect: keep metals readable
+        if m.name in ("steel", "gold") and m.use_nodes:
+            m.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.15
+
+# ---------------------------------------------------------------- head card + weapon-layer blockers (as render_keys.py)
+occluder = headcard = None
+HEADS_DIR = os.environ.get("VOLF_HEADS", os.path.join(HERE, "..", "heads"))
+HEAD_SCALE, HEAD_ANCHOR_V = 0.26 * RESK, 0.80     # must match the paste_keys scale (0.52 at RESK 2)
+head_mats = {}
+if NOHEAD and weapon:
+    hm = bpy.data.materials.new("holdout"); hm.use_nodes = True
+    hn = hm.node_tree.nodes; hn.clear(); ho = hn.new("ShaderNodeHoldout"); oo = hn.new("ShaderNodeOutputMaterial")
+    hm.node_tree.links.new(ho.outputs[0], oo.inputs[0])
+    occluder = body.copy(); occluder.data = body.data.copy(); occluder.name = "occluder"
+    bpy.context.collection.objects.link(occluder)
+    occluder.data.materials.clear(); occluder.data.materials.append(hm)
+    for poly in occluder.data.polygons: poly.material_index = 0
+    km = bpy.data.materials.new("handkey"); km.use_nodes = True
+    kn = km.node_tree.nodes; kn.clear(); ke = kn.new("ShaderNodeEmission"); ke.inputs[0].default_value = (1, 0, 1, 1)
+    ko = kn.new("ShaderNodeOutputMaterial"); km.node_tree.links.new(ke.outputs[0], ko.inputs[0])
+    occluder.data.materials.append(km)
+    HANDG = {g.index for g in occluder.vertex_groups
+             if g.name[:2] in ("L_", "R_") and any(t in g.name for t in ("Forearm", "Elbow", "Hand", "Pinky", "Ring", "Mid", "Index", "Thumb"))}
+    hv = {v.index for v in occluder.data.vertices if v.groups and max(v.groups, key=lambda g: g.weight).group in HANDG}
+    for poly in occluder.data.polygons:
+        if sum(i in hv for i in poly.vertices) * 2 > len(poly.vertices): poly.material_index = 1
+    occluder.hide_render = True
+    bpy.ops.mesh.primitive_plane_add(size=1); headcard = bpy.context.object; headcard.name = "headcard"; headcard.hide_render = True
+    for f in os.listdir(HEADS_DIR):
+        if not (f.startswith("head_") and f.endswith(".png")): continue
+        img = bpy.data.images.load(os.path.join(HEADS_DIR, f))
+        m = bpy.data.materials.new(f); m.use_nodes = True
+        N = m.node_tree.nodes; N.clear(); Lk = m.node_tree.links
+        tx = N.new("ShaderNodeTexImage"); tx.image = img
+        if hasattr(m, "surface_render_method"): m.surface_render_method = "DITHERED"
+        tr = N.new("ShaderNodeBsdfTransparent"); hd = N.new("ShaderNodeHoldout"); mx = N.new("ShaderNodeMixShader")
+        out = N.new("ShaderNodeOutputMaterial")
+        Lk.new(tx.outputs["Alpha"], mx.inputs[0]); Lk.new(tr.outputs[0], mx.inputs[1]); Lk.new(hd.outputs[0], mx.inputs[2])
+        Lk.new(mx.outputs[0], out.inputs[0])
+        _, d, e = f[:-4].split("_")
+        head_mats[(d, e)] = (m, img.size[0], img.size[1])
+
+def place_headcard(dname, key):
+    m, w, h = head_mats[(dname, "shout" if key["shout"] else "neutral")]
+    headcard.data.materials.clear(); headcard.data.materials.append(m)
+    upw = RES / ORTHO
+    W, H = w * HEAD_SCALE / upw, h * HEAD_SCALE / upw
+    cm = cam.matrix_world.to_3x3(); up = cm.col[1]
+    neck = arm.matrix_world @ pb["Head"].head
+    headcard.matrix_world = Matrix.Translation(neck + up * (H * (HEAD_ANCHOR_V - 0.5))) @ cm.to_4x4() @ Matrix.Diagonal((W, H, 1, 1))
+
+# ---------------------------------------------------------------- cel look (as render_keys.py)
+SHADE, SHADE_AT, LINE_W, LINE_RGB = 0.62, 0.4, 0.006, (0.06, 0.035, 0.05)
+def cel_material(m):
+    nt = m.node_tree; N = nt.nodes; Lk = nt.links
+    bsdf = next((n for n in N if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None: return
+    col_in = bsdf.inputs["Base Color"]
+    src = col_in.links[0].from_socket if col_in.links else None
+    rgb = N.new("ShaderNodeRGB"); rgb.outputs[0].default_value = tuple(col_in.default_value)
+    color = src or rgb.outputs[0]
+    if BP: color = backproj.inject(BP, m, N, Lk, color)
+    dif = N.new("ShaderNodeBsdfDiffuse"); s2r = N.new("ShaderNodeShaderToRGB"); Lk.new(dif.outputs[0], s2r.inputs[0])
+    ramp = N.new("ShaderNodeValToRGB"); ramp.color_ramp.interpolation = "CONSTANT"
+    e0, e1 = ramp.color_ramp.elements
+    e0.position, e0.color = 0.0, (SHADE, SHADE, SHADE, 1); e1.position, e1.color = SHADE_AT, (1, 1, 1, 1)
+    Lk.new(s2r.outputs[0], ramp.inputs[0])
+    mul = N.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs[0].default_value = 1.0
+    Lk.new(color, mul.inputs[6]); Lk.new(ramp.outputs[0], mul.inputs[7])
+    em = N.new("ShaderNodeEmission"); Lk.new(mul.outputs[2], em.inputs[0])
+    out = next(n for n in N if n.type == "OUTPUT_MATERIAL")
+    alpha = bsdf.inputs["Alpha"]
+    if alpha.links:
+        tr = N.new("ShaderNodeBsdfTransparent"); mx = N.new("ShaderNodeMixShader")
+        Lk.new(alpha.links[0].from_socket, mx.inputs[0]); Lk.new(tr.outputs[0], mx.inputs[1]); Lk.new(em.outputs[0], mx.inputs[2])
+        Lk.new(mx.outputs[0], out.inputs[0])
+    else:
+        Lk.new(em.outputs[0], out.inputs[0])
+
+if MODE == "cel":
+    sc.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE_NEXT"
+    for m in list(bpy.data.materials):
+        if m.use_nodes and m.name not in ("holdout", "handkey") and not m.name.startswith("head_"): cel_material(m)
+    ol = bpy.data.materials.new("outline"); ol.use_nodes = True
+    N = ol.node_tree.nodes; N.clear(); em = N.new("ShaderNodeEmission"); em.inputs[0].default_value = (*LINE_RGB, 1)
+    out = N.new("ShaderNodeOutputMaterial"); ol.node_tree.links.new(em.outputs[0], out.inputs[0]); ol.use_backface_culling = True
+    for o in bpy.data.objects:
+        if o.type != "MESH" or o.name in ("occluder", "headcard"): continue
+        o.data.materials.append(ol)
+        sm = o.modifiers.new("outline", "SOLIDIFY")
+        s = WEAPON_LEN if (weapon and (o in weapon.children_recursive or (scabbard and o in scabbard.children_recursive))) else 1.0
+        sm.thickness = LINE_W / s / BODY_SCALE; sm.offset = 1.0; sm.use_flip_normals = True; sm.use_rim = False
+        sm.material_offset = len(o.data.materials) - 1
+else:   # grey check render
+    grey = bpy.data.materials.new("grey"); grey.use_nodes = True
+    grey.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.55, 0.55, 0.55, 1)
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.name not in ("occluder", "headcard"):
+            o.data.materials.clear(); o.data.materials.append(grey)
+            for poly in o.data.polygons: poly.material_index = 0
+
+# ---------------------------------------------------------------- posing helpers
+def upd(): bpy.context.view_layer.update()
+
+def rot_about(pbone, pivot_pt, q):
+    pbone.matrix = Matrix.Translation(pivot_pt) @ q.to_matrix().to_4x4() @ Matrix.Translation(-pivot_pt) @ pbone.matrix
+    upd()
+
+def set_leg(th, ca, ft, T):
+    """analytic two-bone IK (as render_keys.py): bend the middle joint so root-end distance fits, then swing to T"""
+    H, Kn, F = th.head.copy(), ca.head.copy(), ft.head.copy()
+    a, b = (Kn - H).length, (F - Kn).length
+    d = min(max((T - H).length, abs(a - b) + 1e-4), a + b - 1e-4)
+    n = (Kn - H).cross(F - Kn)
+    if n.length < 1e-6: n = Vector((0, 1, 0))
+    n.normalize()
+    best = None
+    for k in range(-720, 721):
+        ang = math.pi * k / 720
+        Fm = Kn + Quaternion(n, ang) @ (F - Kn)
+        key = (round(abs((Fm - H).length - d), 3), abs(ang))
+        if best is None or key < best[0]: best = (key, ang)
+    rot_about(ca, Kn, Quaternion(n, best[1]))
+    rot_about(th, H, (ft.head - H).rotation_difference(T - H))
+
+def reset_pose():
+    for p in pb:
+        p.rotation_quaternion = Quaternion(); p.location = (0, 0, 0); p.scale = (1, 1, 1)
+    upd()
+
+ARM_LEN = {s: (pb[f"{s}_Forearm"].head - pb[f"{s}_Upperarm"].head).length + (pb[f"{s}_Hand"].head - pb[f"{s}_Forearm"].head).length for s in "LR"}
+reset_pose()
+REST_FEET = {s: pb[f"{s}_Foot"].matrix.copy() for s in "LR"}
+STANCE_SPREAD = float(os.environ.get("VOLF_SPREAD", "0.03"))   # feet a little wider than the A-pose
+
+def bend_arm_plane(side, T):
+    """IK an arm to T; elbows bend down/back (the rest A-pose arm is almost straight, so seed a bend first)"""
+    up, fo, ha = pb[f"{side}_Upperarm"], pb[f"{side}_Forearm"], pb[f"{side}_Hand"]
+    # seed: a small elbow bend toward the back so the IK has a plane (elbow points back/down)
+    E = fo.head.copy(); axis = (E - up.head).cross(Vector((1, 0, 0))).normalized()
+    rot_about(fo, E, Quaternion(axis, math.radians(-20 if side == "R" else 20)))
+    set_leg(up, fo, ha, T)
+
+def weapon_matrix(ax):
+    """weapon frame at the right hand's grip point; +Z along ax"""
+    G = (pb["R_Hand"].head + pb["R_Mid1"].head) / 2 if "R_Mid1" in pb else pb["R_Hand"].head
+    ax = Vector(ax).normalized()
+    ref = Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))
+    x = ref.cross(ax).normalized(); y = ax.cross(x)
+    m = Matrix((x, y, ax)).transposed().to_4x4(); m.translation = G
+    return m
+
+def scabbard_matrix():
+    """empty scabbard on the LEFT hip, mouth at the belt, tip down-back"""
+    d = Vector((0.78, -0.22, -0.58)).normalized()
+    mouth = pb["L_Thigh"].head + Vector((-0.01, -0.06, 0.06))
+    ref = Vector((0, 1, 0)); x = ref.cross(d).normalized(); y = d.cross(x)
+    m = Matrix((x, y, d)).transposed().to_4x4()
+    m.translation = mouth - d * 0.085 * WEAPON_LEN   # rapier.blend: sheath mouth sits 0.085 above the grip centre
+    return m
+
+def clip_basis(t):
+    """local pose of every bone at clip frame t (sub-frame); action detached afterwards"""
+    arm.animation_data.action = CLIP_ACTION
+    if hasattr(arm.animation_data, "action_slot") and CLIP_ACTION.slots: arm.animation_data.action_slot = CLIP_ACTION.slots[0]
+    f = math.floor(t); sc.frame_set(f, subframe=t - f); upd()
+    b = {p.name: (p.location.copy(), p.rotation_quaternion.copy()) for p in pb}
+    arm.animation_data.action = None
+    return b
+
+def apply_clip(k):
+    """clip pose at k["t"], loop-fixed, hip pinned over its rest x/y; weapon follows the right hand with the first-key grip"""
+    reset_pose()
+    b = clip_basis(k["t"])
+    if os.environ.get("VOLF_LOOPFIX") == "1":
+        e, s0 = clip_basis(_c1), clip_basis(_c0)
+        for n, (l, q) in b.items():   # spread the end->start mismatch over the cycle so frame n would equal frame 0
+            dq = s0[n][1] @ e[n][1].inverted(); dl = s0[n][0] - e[n][0]
+            b[n] = (l + dl * k["u"], Quaternion().slerp(dq, k["u"]) @ q)
+    for p in pb: p.location, p.rotation_quaternion = b[p.name]
+    upd()
+    hp = pb["Hip"]; m = hp.matrix.copy()
+    m.translation.x, m.translation.y = HIP_REST.translation.x, HIP_REST.translation.y
+    hp.matrix = m; upd()
+    if READY_ARMS:   # VOLF_ARMS=ready (dash): both arms keep the first key's pose relative to the chest, weapon with them
+        for n, q in READY_ARMS.items(): pb[n].rotation_quaternion = q.copy(); pb[n].location = (0, 0, 0)
+        upd()
+        return pb["Spine02"].matrix @ READY_WREL if weapon else None
+    return pb["R_Hand"].matrix @ GRIP_REL if weapon else None
+
+def apply_key(k):
+    if MOTION == "clip": return apply_clip(k)
+    reset_pose()
+    if k["R"] is None: return weapon_matrix((0, 0, 1)) if weapon else None
+    rstep, lstep = k["step"]
+    hp = pb["Hip"]; m = hp.matrix.copy()
+    m.translation.z -= k["drop"]; m.translation.x -= (rstep + lstep) * 0.4   # body follows the stepping feet by 40%
+    hp.matrix = m; upd()
+    sp = pb["Spine01"]
+    rot_about(sp, sp.head.copy(), Quaternion(Vector((0, 0, 1)), math.radians(k["yaw"])) @ Quaternion(Vector((0, 1, 0)), -math.radians(k["lean"])))
+    if k.get("breath"):   # combat idle breath: chest dips forward a little (Spine02), arms follow through the IK below
+        s2 = pb["Spine02"]; rot_about(s2, s2.head.copy(), Quaternion(Vector((0, 1, 0)), -math.radians(k["breath"])))
+    for s, st, out in (("R", rstep, 1), ("L", lstep, -1)):
+        fm = REST_FEET[s].copy(); fm.translation.x -= st; fm.translation.y += out * STANCE_SPREAD
+        set_leg(pb[f"{s}_Thigh"], pb[f"{s}_Calf"], pb[f"{s}_Foot"], fm.translation.copy())
+        pb[f"{s}_Foot"].matrix = fm; upd()
+    for s in "RL":
+        d, reach = k[s]
+        S = pb[f"{s}_Upperarm"].head.copy()
+        bend_arm_plane(s, S + Vector(d).normalized() * ARM_LEN[s] * reach)
+    return weapon_matrix(k["ax"]) if weapon else None
+
+# ---------------------------------------------------------------- render
+reset_pose(); HIP_REST = pb["Hip"].matrix.copy()
+if MOTION == "clip" and weapon:   # grip = weapon frame relative to the right hand in the attack's first key
+    _m = MOTION; MOTION = None; _wm0 = apply_key(GRIP_KEY); MOTION = _m
+    GRIP_REL = pb["R_Hand"].matrix.inverted() @ _wm0
+READY_ARMS = None
+if MOTION == "clip" and os.environ.get("VOLF_ARMS") == "ready":
+    _m = MOTION; MOTION = None; _wm0 = apply_key(GRIP_KEY); MOTION = _m
+    READY_ARMS = {p.name: p.rotation_quaternion.copy() for p in pb if p.name[:2] in ("L_", "R_")
+                  and not any(t in p.name for t in ("Thigh", "Calf", "Foot", "Toe"))}
+    if weapon: READY_WREL = pb["Spine02"].matrix.inverted() @ _wm0
+log = []
+for i, k in enumerate(KEYS):
+    wm = apply_key(k)
+    for dname, yaw in DIRS.items():
+        pivot.rotation_euler = (0, 0, math.radians(yaw)); upd()
+        if weapon:
+            S = Matrix.Diagonal((WEAPON_LEN * k["ws"],) * 3).to_4x4()
+            weapon.matrix_world = arm.matrix_world @ wm @ S
+            if scabbard:
+                scabbard.matrix_world = arm.matrix_world @ scabbard_matrix() @ Matrix.Diagonal((WEAPON_LEN,) * 3).to_4x4()
+        upd()
+        fn = os.path.join(OUT, f"{OUTNAME}_{dname}_{i:02d}.png")
+        sc.render.filepath = fn
+        if not LOGONLY: bpy.ops.render.render(write_still=True)
+        if occluder and not LOGONLY:
+            hidden = [body] + ([scabbard] + list(scabbard.children_recursive) if scabbard else [])
+            for o in hidden: o.hide_render = True
+            occluder.hide_render = False; place_headcard(dname, k); headcard.hide_render = False
+            sc.render.filepath = fn[:-4] + "_swd.png"; bpy.ops.render.render(write_still=True)
+            for o in hidden: o.hide_render = False
+            occluder.hide_render = True; headcard.hide_render = True
+        if occluder and LOGONLY: place_headcard(dname, k)
+        px = []
+        for b in ("L_Foot", "R_Foot", "L_ToeBase", "R_ToeBase", "Head", "HeadTop", "R_Hand", "L_Hand", "R_Upperarm", "L_Upperarm"):
+            p = pb["Head"] if b == "HeadTop" else pb[b]
+            c = world_to_camera_view(sc, cam, arm.matrix_world @ (p.tail if b == "HeadTop" else p.head))
+            px.append(f"{b}=({c.x*RES:.0f},{(1-c.y)*RES:.0f},d{c.z:.2f})")
+        if weapon:
+            upd()
+            for tag, ob in (("grip", weapon), ("card", headcard)):
+                if ob is None: continue
+                c = world_to_camera_view(sc, cam, ob.matrix_world.translation)
+                px.append(f"{tag}=({c.x*RES:.0f},{(1-c.y)*RES:.0f},d{c.z:.2f})")
+            pts = [o.matrix_world @ v.co for o in weapon.children_recursive if o.type == "MESH" for v in o.data.vertices]
+            ax = (weapon.matrix_world.to_3x3() @ Vector((0, 0, 1))).normalized(); o0 = weapon.matrix_world.translation
+            a = min(pts, key=lambda p: (p - o0).dot(ax)); b = max(pts, key=lambda p: (p - o0).dot(ax))
+            for tag, w in (("pommel", a), ("tip", b)):
+                c = world_to_camera_view(sc, cam, w)
+                px.append(f"{tag}=({c.x*RES:.1f},{(1-c.y)*RES:.1f},d{c.z:.3f})")
+        log.append(f"{OUTNAME} {dname} {i} " + " ".join(px))
+open(os.path.join(OUT, "feet.txt"), "w").write("\n".join(log))
+import json
+json.dump([{k2: v for k2, v in k.items() if k2 in ("name", "ms", "hit", "shout")} | ({"frame": round(k["t"], 3)} if "t" in k else {}) for k in KEYS],
+          open(os.path.join(OUT, "keys.json"), "w", encoding="utf-8"), ensure_ascii=False)
+print("RENDER_OK", RES)
+
+
+
