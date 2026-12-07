@@ -1,0 +1,5 @@
+IMAGE FORMAT: square image, 1:1, 1024x1024 pixels.
+Edit the FIRST reference image (a chibi head seen from behind, three-quarter back view, high camera looking down about 50 degrees). Keep the hair, the ear, the earring, the outline weight, the colours, the head size, the head position and the camera angle EXACTLY the same, pixel-for-pixel where possible. Change ONLY the bottom of the neck:
+REMOVE the whole collar completely: no white frill, no ruffles, no red band, no gold line, no clothing of any kind. Below the hair show only a short plain bare neck in his pale skin colour, cut off cleanly with a smooth curved lower edge right where the old collar started. Nothing else below the hair.
+Same drawing style as the first reference: clean bold dark brown outlines (#2a1f1c), flat cel shading with one shadow tone, muted colours.
+Plain flat solid pure green background (#00ff00) everywhere around the head, no shadow, no text.
