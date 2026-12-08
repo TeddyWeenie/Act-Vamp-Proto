@@ -262,8 +262,10 @@ describe('대각선 그림을 쓰는 주인공(아이소메트릭)', () => {
     stop();
     hero.setArmed(true);
     expect(sprite.clip).toBe('frReady');
-    hero.show('run');
+    hero.show('lunge');
     expect(sprite.clip).toBe('frDash');
+    hero.show('run');
+    expect(sprite.clip).toBe('frRun');
     hero.show('idle');
     hero.setArmed(false);
     expect(sprite.clip).toBe('frIdle');
@@ -283,7 +285,7 @@ describe('달려들기 전에 힘 모으기', () => {
       new CardinalFacing(TOP.azimuth),
       { diagonalArt: true, dashWindUp: 0.3 },
     );
-    controller.intent = { dir: { x: 1, z: 0 }, maxDistance: Infinity, pace: 3 };
+    controller.intent = { dir: { x: 1, z: 0 }, maxDistance: Infinity, pace: LUNGE_PACE };
     hero.update(0.1);
     hero.update(0.1);
     expect(hero.position.x).toBe(0);
@@ -358,10 +360,13 @@ describe('한 번에 날아드는 돌진', () => {
     expect(launches[0]!.dir.x).toBe(1);
   });
 
-  it('제자리로 돌아오는 달리기는 잔상을 남기지 않는다', () => {
+  it('제자리로 돌아오는 달리기는 힘 모으기 없이 바로 뛰고, 달리기 그림을 쓰며 잔상을 남기지 않는다', () => {
     const { hero, sprite } = lunger(2.4);
-    for (let i = 0; i < 20; i++) hero.update(0.05);
+    hero.update(0.05);
+    hero.update(0.05);
     expect(hero.position.x).toBeGreaterThan(0);
+    expect(sprite.clip).toMatch(/Run$/);
+    for (let i = 0; i < 20; i++) hero.update(0.05);
     expect(sprite.ghosts).toHaveLength(0);
   });
 });
@@ -370,7 +375,7 @@ describe('대각선 기본 동작 그림 표', () => {
   const sheets = { LUCIEN_CARDINAL, WOLF_CARDINAL, EDDA_CARDINAL };
   for (const [name, sheet] of Object.entries(sheets)) {
     it(`${name}: 네 방향의 같은 동작은 길이·빠르기·크기가 같고 서로 다른 그림이다`, () => {
-      for (const motion of ['Idle', 'Walk', 'Ready', 'Dash'] as const) {
+      for (const motion of ['Idle', 'Walk', 'Ready', 'Run', 'Dash'] as const) {
         const clips = (['fr', 'fl', 'br', 'bl'] as const).map((d) => sheet.clips[`${d}${motion}`]);
         for (const clip of clips) {
           expect(clip.frames).toBe(clips[0]!.frames);
@@ -405,6 +410,7 @@ describe('대각선 기본 동작 그림 표', () => {
 
   it('원거리형 에다는 대쉬 그림이 없어 걷기 그림으로 움직인다', () => {
     expect(EDDA_CARDINAL.clips.frDash.url).toBe(EDDA_CARDINAL.clips.frWalk.url);
+    expect(EDDA_CARDINAL.clips.frRun.url).toBe(EDDA_CARDINAL.clips.frWalk.url);
     expect(WOLF_CARDINAL.clips.frDash.url).not.toBe(WOLF_CARDINAL.clips.frWalk.url);
   });
 });

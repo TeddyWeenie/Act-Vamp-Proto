@@ -103,15 +103,16 @@ export type CardinalClip =
 export type DiagonalAttackClip = 'frAttack' | 'flAttack' | 'brAttack' | 'blAttack';
 
 /**
- * 대각선 네 방향 기본 동작 그림의 이름. 대기(Idle), 걷기(Walk), 전투 대기(Ready), 대쉬(Dash).
+ * 대각선 네 방향 기본 동작 그림의 이름. 대기(Idle), 걷기(Walk), 전투 대기(Ready), 달리기(Run), 대쉬(Dash).
  * 아이소메트릭 화면에서는 맵에서도 전투에서도 늘 대각선 쪽을 보고 선다.
  */
-export type DiagonalMotionClip = `${Diagonal}${'Idle' | 'Walk' | 'Ready' | 'Dash'}`;
+export type DiagonalMotionClip = `${Diagonal}${'Idle' | 'Walk' | 'Ready' | 'Run' | 'Dash'}`;
 
-const MOTION_SUFFIX: Readonly<Record<BasicMotion, 'Idle' | 'Walk' | 'Ready' | 'Dash'>> = {
+const MOTION_SUFFIX: Readonly<Record<BasicMotion, 'Idle' | 'Walk' | 'Ready' | 'Run' | 'Dash'>> = {
   idle: 'Idle',
   walk: 'Walk',
   ready: 'Ready',
+  run: 'Run',
   dash: 'Dash',
 };
 

@@ -123,9 +123,9 @@ export const keyPoseUrl = (strip: KeyPoseStrip, dir: Diagonal): string => `${str
  * 칸(640×776, 발밑 525)도 같다. 대기·걷기는 한 주기를 8장으로 뽑아 제자리에서 되풀이하고, 대쉬는 한 번에 튀어 나가는 키 포즈 5장이며,
  * 전투 대기는 공격 첫 칸 자세에 숨쉬기만 얹은 6장이라 공격으로 넘어갈 때 튀지 않는다.
  * 맵(대기·걷기)에서 리시엔은 레이피어를 왼쪽 허리에 차고 빈손이고, 볼프는 대검을 등에 멘다.
- * 파일: /assets/sprites/<who>/<idle|walk|combat-idle|dash>-<fr|fl|br|bl>.webp
+ * 파일: /assets/sprites/<who>/<idle|walk|combat-idle|run|dash>-<fr|fl|br|bl>.webp
  */
-export type BasicMotion = 'idle' | 'walk' | 'ready' | 'dash';
+export type BasicMotion = 'idle' | 'walk' | 'ready' | 'run' | 'dash';
 
 export interface MotionStrip {
   /** 파일 이름 앞부분. 방향은 `-${Diagonal}.webp`로 붙는다. */
@@ -153,6 +153,8 @@ const motion = (who: string, file: string, frames: number, fps: number): MotionS
 const IDLE_FPS = 4;
 const READY_FPS = 1 / 0.15;
 const STEP_FPS = 12;
+/** 공격하고 제자리로 뛰어 돌아오는 달리기. 걸음을 잘게 빨리 놀려(다다다) 걷기보다 빠르게 넘긴다. */
+const RUN_FPS = 16;
 
 /**
  * 대쉬 키 포즈 5장: 전투 대기 → 웅크림 → 뒷발 박차기 → 몸 뻗기 → 날기. 제자리에서 렌더했고(앞으로 기울기만),
@@ -169,7 +171,9 @@ const companionMotions = (who: string, dash: boolean): Readonly<Record<BasicMoti
   idle: motion(who, 'idle', 8, IDLE_FPS),
   walk: motion(who, 'walk', 8, STEP_FPS),
   ready: motion(who, 'combat-idle', 6, READY_FPS),
-  // 원거리형(에다)은 달려들지 않아 대쉬 그림이 없다. 빨리 움직여야 할 때도 걷기 그림을 쓴다.
+  // 원거리형(에다)은 달려들지 않아 달리기·대쉬 그림이 없다. 빨리 움직여야 할 때도 걷기 그림을 쓴다.
+  // 달리기는 Tripo run 한 주기 8장(팔과 무기는 전투 대기 자세로 고정)이다. 처음엔 대쉬로 썼던 띠다.
+  run: dash ? motion(who, 'run', 8, RUN_FPS) : motion(who, 'walk', 8, STEP_FPS),
   dash: dash ? dashKeys(who) : motion(who, 'walk', 8, STEP_FPS),
 });
 
