@@ -200,6 +200,8 @@ export interface BattleEffects {
   slash(at: Readonly<Vec3>, away: Readonly<Vec2>): void;
   /** at(가슴 높이)에서 회복·배리어·방어 효과가 피어난다. */
   mend(at: Readonly<Vec3>, kind: MendEffect): void;
+  /** 근접형이 대상에게 달려들기 시작할 때: at(발밑)에서 흙먼지가 튀고 toward 쪽으로 빠르게 나는 속도선이 남는다. */
+  dash(at: Readonly<Vec3>, toward: Readonly<Vec2>): void;
   /** 쓰러진 적이 at(가슴 높이)에서 찢어진 종이와 종이 구름으로 흩어진다. size는 그 적의 키다. */
   vanish(at: Readonly<Vec3>, size: number): void;
 }

@@ -125,7 +125,9 @@ export class Chapter1Story implements Story, ExploreListener {
     const companionStyle = (spec: CompanionSpec): StrikeStyle => {
       const lead = impactTime(spec.sheet.clips[attackClip]);
       if (lead === null) return styles[spec.reach];
-      return spec.reach === 'close' ? new CloseStrike(null, lead) : new CastStrike(kit.effects, lead);
+      return spec.reach === 'close'
+        ? new CloseStrike(null, lead, kit.effects)
+        : new CastStrike(kit.effects, lead);
     };
     // 적도 대각선 대형에서는 바라보는 대각선의 키 포즈 공격 그림을 쓰므로 그 그림의 임팩트 칸에 맞춘다.
     const foeAttackClip: FigureClip = this.formation.axis === 'diagonal' ? 'frAttack' : 'attack';

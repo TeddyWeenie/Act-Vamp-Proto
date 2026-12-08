@@ -30,11 +30,6 @@ export interface BuildingPlacement extends BuildingKind {
  */
 const HOUSE: BuildingKind = {
   model: '/assets/models/townhouse.glb',
-  fittings: [
-    { image: '/assets/fittings/door.webp', across: 0.504, bottom: 0.0865, height: 0.249, lift: 0.004 },
-    { image: '/assets/fittings/flowerbox.webp', across: 0.5, bottom: 0.39, height: 0.108, lift: 0.02 },
-    { image: '/assets/fittings/lantern.webp', across: 0.25, bottom: 0.2, height: 0.13, lift: 0.02 },
-  ],
 };
 
 /** 룬 대장간. 문짝 없이 아치형 문간이 열려 있고, 문 앞 두 단 계단을 올라 들어간다. */

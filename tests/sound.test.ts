@@ -47,6 +47,9 @@ class FakeEffects implements BattleEffects {
   slash(): void {
     this.calls.push('slash');
   }
+  dash(): void {
+    this.calls.push('dash');
+  }
   mend(_at: unknown, kind: string): void {
     this.calls.push(`mend:${kind}`);
   }

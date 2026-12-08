@@ -371,6 +371,23 @@ export class PaperEffects extends Entity implements BattleEffects {
     };
   }
 
+  dash(at: Readonly<Vec3>, toward: Readonly<Vec2>): void {
+    // 그림은 오른쪽으로 달려 나가는 모양(흙먼지는 왼쪽 뒤로 튐, 속도선은 오른쪽을 가리킴)이다.
+    // 화면에서 왼쪽으로 달리면 좌우를 뒤집고, 위아래로 비스듬히 달리면 그만큼 살짝 기울인다.
+    const screen = groundToScreen({ x: toward.x, z: toward.z }, this.azimuth);
+    const leftward = screen.right < 0;
+    const length = Math.hypot(screen.right, screen.up) || 1;
+    const slope = Math.atan2(screen.up / length, Math.abs(screen.right) / length);
+    const tilt = Math.max(-0.6, Math.min(0.6, leftward ? -slope : slope));
+    this.flip('dashBurst', 1.9, { x: at.x, y: at.y + 0.25, z: at.z }, { life: 0.36, mirror: leftward });
+    this.flip(
+      'dashStreak',
+      1.7,
+      { x: at.x, y: at.y + 0.9, z: at.z },
+      { life: 0.3, mirror: leftward, turn: tilt },
+    );
+  }
+
   toll(at: Readonly<Vec3>): void {
     const ground = { x: at.x, y: at.y + 0.3, z: at.z };
     this.flip('toll', 4.4, ground, { life: 0.6 });
