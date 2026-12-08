@@ -1,7 +1,7 @@
 import type { SuppliesState } from '../battle/Supplies';
-import type { ActorSpec, FixtureSpec } from './chapter1Scene';
+import type { ActorSpec, NpcSpec } from './chapter1Scene';
 import type { Line } from './chapter1';
-import { RIFT_ECHO, type FigureClip } from './sprites';
+import { NPC_SHEETS, RIFT_ECHO, type FigureClip } from './sprites';
 
 /**
  * 회색종 마을의 주민과 곁가지 전투. 주민은 집 앞에 서서 진행 단계마다 다른 이야기를 하고,
@@ -20,7 +20,7 @@ export interface FolkGift {
   readonly line: Line;
 }
 
-export interface FolkSpec extends FixtureSpec {
+export interface FolkSpec extends NpcSpec {
   /** 표시와 수첩에 쓰는 이름. */
   readonly id: string;
   readonly talkRadius: number;
@@ -48,8 +48,7 @@ const site = (x: number, z: number) => ({
 export const TOWNSFOLK: readonly FolkSpec[] = [
   {
     id: 'innkeeper',
-    image: '/assets/props/folk/innkeeper.webp',
-    height: 2.15,
+    sheet: NPC_SHEETS.marta,
     site: site(-13.4, -5.4),
     talkRadius: 2.2,
     prompt: '여관 주인 마르타와 이야기하기',
@@ -99,10 +98,9 @@ export const TOWNSFOLK: readonly FolkSpec[] = [
   },
   {
     id: 'bellkeep',
-    image: '/assets/props/folk/bellkeep.webp',
-    height: 2.3,
+    sheet: NPC_SHEETS.tobias,
     // 종탑 앞 골목은 통나무 울타리와 통에 막혀 있어, 광장 서쪽 여관과 기록관 사이로 내려와 서 있다.
-    site: site(-6.8, -5.8),
+    site: site(-10.2, -3.6),
     talkRadius: 2.0,
     prompt: '종탑지기 토비아스와 이야기하기',
     entry: {
@@ -153,8 +151,7 @@ export const TOWNSFOLK: readonly FolkSpec[] = [
   },
   {
     id: 'millgirl',
-    image: '/assets/props/folk/millgirl.webp',
-    height: 1.7,
+    sheet: NPC_SHEETS.nina,
     site: site(-5.0, 5.6),
     talkRadius: 2.2,
     prompt: '방앗간 아이 니나와 이야기하기',
@@ -197,9 +194,8 @@ export const TOWNSFOLK: readonly FolkSpec[] = [
   },
   {
     id: 'merchant',
-    image: '/assets/props/folk/merchant.webp',
-    height: 2.2,
-    site: site(-10.8, 0.2),
+    sheet: NPC_SHEETS.henrik,
+    site: site(-13.0, 4.6),
     talkRadius: 2.2,
     prompt: '잡화상 헨릭과 이야기하기',
     entry: {

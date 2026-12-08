@@ -150,7 +150,7 @@ const motion = (who: string, file: string, frames: number, fps: number): MotionS
  * 동작별 칸 수와 빠르기. 걷기는 12fps(칸당 83ms)로 렌더한 한 주기다. 대쉬는 달리기가 아니라 한 번에 튀어 나가는 키 포즈다(dashKeys).
  * 대기는 3초짜리 숨쉬기를 8장으로 뽑아서 12fps로 넘기면 네 배쯤 빠르므로 천천히 넘긴다. 전투 대기는 칸당 150ms다.
  */
-const IDLE_FPS = 4;
+export const IDLE_FPS = 4;
 const READY_FPS = 1 / 0.15;
 const STEP_FPS = 12;
 /** 공격하고 제자리로 뛰어 돌아오는 달리기. 걸음을 잘게 빨리 놀려(다다다) 걷기보다 빠르게 넘긴다. */

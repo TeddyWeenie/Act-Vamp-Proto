@@ -13,7 +13,7 @@ import { Campaign, type CampaignState } from '../src/story/Campaign';
 import { Chronicle } from '../src/story/Chronicle';
 
 /** 주민 파일 이름. 저장소에 실제로 있는 그림과 맞춰 본다. */
-const FOLK_FILES = Object.keys(import.meta.glob('../public/assets/props/folk/*.webp')).map((path) =>
+const SPRITE_FILES = Object.keys(import.meta.glob('../public/assets/sprites/npc-*/*.webp')).map((path) =>
   path.replace('../public', ''),
 );
 
@@ -42,7 +42,7 @@ describe('마을 주민', () => {
   it('주민마다 그림 파일, 단계별 대사, 수첩 소개가 있다', () => {
     expect(TOWNSFOLK).toHaveLength(4);
     for (const f of TOWNSFOLK) {
-      expect(FOLK_FILES).toContain(f.image);
+      for (const clip of Object.values(f.sheet.clips)) expect(SPRITE_FILES).toContain(clip.url);
       for (const stage of [0, 1, 2, 3] as const) expect(f.talk[stage].length).toBeGreaterThan(0);
       expect(f.entry.title.length).toBeGreaterThan(0);
     }

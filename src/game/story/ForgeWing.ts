@@ -9,7 +9,7 @@ import {
   FORGE_VIEW,
   SMITH_SPOT,
 } from '../../data/forgeScene';
-import { SMITH } from '../../data/sprites';
+import { NPC_SHEETS } from '../../data/sprites';
 import { Forge } from '../../progress/Forge';
 import type { Campaign } from '../../story/Campaign';
 import type { Updatable } from '../capabilities';
@@ -68,7 +68,7 @@ export class ForgeWing {
           async (placement) => new Prop(await art.still(placement.image, placement.height), placement, look),
         ),
       ),
-      art.create(SMITH, 'idle'),
+      art.create(NPC_SHEETS.greta, 'idle'),
     ]);
     // 방을 먼저 올려야 그 안에 서는 대장장이가 걸을 수 있는 구역 안에 선다.
     world.add(room);
@@ -82,8 +82,15 @@ export class ForgeWing {
         lead,
         SMITH_SPOT.start,
         new CardinalFacing(kit.angle.azimuth),
+        // 3D로 렌더한 네 대각선 대기·망치질 그림을 바라보는 쪽대로 쓴다.
+        { diagonalArt: true },
       ),
     );
+    // 대장장이는 문으로 들어오는 사람 쪽을 보고 선다.
+    smith.turnTo({
+      x: FORGE_INSIDE.hero.x - SMITH_SPOT.start.x,
+      z: FORGE_INSIDE.hero.z - SMITH_SPOT.start.z,
+    });
     const smithy = new Smithy(lead);
     const counter = new ForgeCounter(this.campaign, new Forge(FORGE_RULES), {
       // 강화가 되면 대장장이가 망치를 내리치고 쇠 울리는 소리가 난다.
@@ -111,6 +118,7 @@ export class ForgeWing {
 
     const talk = (): StoryScene => {
       hero.turnTo({ x: smith.position.x - hero.position.x, z: smith.position.z - hero.position.z });
+      smith.turnTo({ x: hero.position.x - smith.position.x, z: hero.position.z - smith.position.z });
       const stage = Math.min(this.campaign.stage, 3) as 0 | 1 | 2 | 3;
       return new TalkScene(
         dialogue,

@@ -7,6 +7,7 @@ import {
   EDA_CAST_KEYS,
   FOE_ATTACK_KEYS,
   FOE_MOTIONS,
+  IDLE_FPS,
   KEY_POSE_FIGURE_PX,
   LUCIEN_THRUST_KEYS,
   WOLF_SLASH_KEYS,
@@ -17,7 +18,7 @@ import {
   type KeyPoseStrip,
   type MotionStrip,
 } from './keyPoses';
-import { CELL } from './spriteCell';
+import { CELL, FIGURE_HEIGHT } from './spriteCell';
 
 // 칸 규격은 keyPoses.ts와 함께 쓰므로 따로 두고(서로 부르는 고리를 피함), 예전처럼 여기서도 꺼내 쓸 수 있게 한다.
 export { CELL, FIGURE_HEIGHT, FOOT_MARGIN } from './spriteCell';
@@ -477,44 +478,78 @@ export const BLOOD_WARDEN: SpriteSheet<FigureClip> = foeSheet(
 );
 
 /**
- * 대장장이 그레타. 화로 앞에 서 있기만 하므로 앞모습 하나로 서고(idle), 강화할 때 모루를 내리친다(attack).
- * 걷지 않지만 그림 표의 약속을 지키려 걷기 칸에는 서 있는 그림을 넣는다.
+ * 마을 사람(NPC) 3D 대기 띠. 동료 기본 동작과 같은 모델 방식·카메라·화소 크기로 렌더해 칸(640×776, 발밑 525)도 같다.
+ * 파일: /assets/sprites/npc-<who>/<idle|strike>-<fr|fl|br|bl>.webp. 대기는 8장, 그레타 망치질은 6장(3번 칸이 모루를 친다).
  */
-const SMITH_STRIKE: SpriteClip = {
-  url: '/assets/sprites/smith/attack.webp',
-  faces: 'center',
-  frames: 6,
-  fps: 9,
-  loop: false,
-  scale: 1.06,
-};
+const NPC_CELL = { w: 640, h: 776, footY: 525 } as const;
+/** 리시엔 대기 첫 칸의 머리 꼭대기 y(같은 칸 기준). 키를 리시엔과 같은 화소 축척으로 잰다. */
+const LUCIEN_IDLE_TOP = 191;
 
-/** 대각선 공격 그림이 없는 인물: 네 대각선 모두 같은 공격 그림을 쓴다. */
-function sameAttackEverywhere(attack: SpriteClip): Record<DiagonalAttackClip, SpriteClip> {
-  return Object.fromEntries(DIAGONALS.map((dir) => [DIAGONAL_ATTACK[dir], attack])) as Record<
-    DiagonalAttackClip,
-    SpriteClip
-  >;
+/** 동료 띠 한 칸의 월드 높이. 리시엔 대기 그림과 같은 값이라, NPC도 같은 화소가 같은 크기로 보인다. */
+function companionCellWorld(): number {
+  const idle = LUCIEN_CARDINAL.clips[diagonalMotionClip('fr', 'idle')];
+  return LUCIEN_CARDINAL.height * (CELL / FIGURE_HEIGHT) * idle.scale;
 }
 
-/** 대각선 동작 그림이 없는 인물: 모든 대각선 동작 칸에 같은 그림을 쓴다. */
-function sameMotionEverywhere(still: SpriteClip): Record<DiagonalMotionClip, SpriteClip> {
+/** 그레타 망치질: 들기 전 → 들기 → 정점 → 내려치기(타격) → 반동 → 회복. */
+const NPC_STRIKE = { frames: 6, holds: [0.15, 0.14, 0.09, 0.07, 0.14, 0.15], impact: 3 } as const;
+
+/**
+ * NPC 그림 표. topY는 대기 앞-오른쪽 첫 칸의 머리 꼭대기 y다. 키(height)를 리시엔과 같은 비율로 정하고,
+ * 칸 크기는 동료와 같게 맞춘다. 걷지 않으므로 걷기·달리기 칸에도 대기 그림을 넣는다.
+ * 어느 쪽을 보든 그 대각선의 그림을 쓰고, 뒤집지 않는다.
+ */
+function npcSheet(who: string, topY: number, strike = false): SpriteSheet<FigureClip> {
+  const height = (LUCIEN_CARDINAL.height * (NPC_CELL.footY - topY)) / (NPC_CELL.footY - LUCIEN_IDLE_TOP);
+  const scale = companionCellWorld() / (height * (CELL / FIGURE_HEIGHT));
+  const frame = {
+    faces: 'center',
+    scale,
+    cellAspect: NPC_CELL.w / NPC_CELL.h,
+    footMargin: ((NPC_CELL.h - NPC_CELL.footY) / NPC_CELL.h) * CELL,
+  } as const;
+  const idle = (dir: Diagonal): SpriteClip => ({
+    url: `/assets/sprites/npc-${who}/idle-${dir}.webp`,
+    frames: 8,
+    fps: IDLE_FPS,
+    loop: true,
+    ...frame,
+  });
+  const hit = (dir: Diagonal): SpriteClip =>
+    strike
+      ? {
+          url: `/assets/sprites/npc-${who}/strike-${dir}.webp`,
+          fps: 12,
+          loop: false,
+          ...NPC_STRIKE,
+          ...frame,
+        }
+      : idle(dir);
   const motions: BasicMotion[] = ['idle', 'walk', 'ready', 'run', 'dash'];
-  return Object.fromEntries(
-    DIAGONALS.flatMap((dir) => motions.map((motion) => [diagonalMotionClip(dir, motion), still])),
-  ) as Record<DiagonalMotionClip, SpriteClip>;
+  return {
+    height,
+    clips: {
+      idle: idle('fr'),
+      walk: idle('fr'),
+      run: idle('fr'),
+      attack: hit('fr'),
+      ...(Object.fromEntries(DIAGONALS.map((dir) => [DIAGONAL_ATTACK[dir], hit(dir)])) as Record<
+        DiagonalAttackClip,
+        SpriteClip
+      >),
+      ...(Object.fromEntries(
+        DIAGONALS.flatMap((dir) => motions.map((motion) => [diagonalMotionClip(dir, motion), idle(dir)])),
+      ) as Record<DiagonalMotionClip, SpriteClip>),
+    },
+  };
 }
 
-export const SMITH: SpriteSheet<FigureClip> = {
-  height: 2.5,
-  clips: {
-    idle: { url: '/assets/sprites/smith/idle.webp', faces: 'center', ...breath, scale: 1 },
-    walk: { url: '/assets/sprites/smith/walk.webp', faces: 'center', ...breath, scale: 1 },
-    run: { url: '/assets/sprites/smith/walk.webp', faces: 'center', ...breath, scale: 1 },
-    attack: SMITH_STRIKE,
-    // 어느 쪽을 보든 같은 망치질이다.
-    ...sameAttackEverywhere(SMITH_STRIKE),
-    // 대장장이는 대각선 그림을 쓰지 않지만(StandIn diagonalArt 꺼짐) 그림 표의 약속을 지키려 서 있는 그림을 넣어 둔다.
-    ...sameMotionEverywhere({ url: '/assets/sprites/smith/idle.webp', faces: 'center', ...breath, scale: 1 }),
-  },
-};
+/** 기록관 오린, 대장장이 그레타, 여관 주인 마르타, 상인 헨릭, 방앗간 소녀 니나, 종지기 토비아스. */
+export const NPC_SHEETS = {
+  orin: npcSheet('orin', 187),
+  greta: npcSheet('greta', 215, true),
+  marta: npcSheet('marta', 182),
+  henrik: npcSheet('henrik', 181),
+  nina: npcSheet('nina', 206),
+  tobias: npcSheet('tobias', 174),
+} as const;

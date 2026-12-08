@@ -7,7 +7,6 @@ import type { Campaign } from '../../story/Campaign';
 import type { Performer } from '../battle/BattleActor';
 import type { StrikeStyle } from '../battle/StrikeStyle';
 import { ScriptedController } from '../control/ScriptedController';
-import { Prop } from '../entities/Prop';
 import { StandIn, type StandInOptions } from '../entities/StandIn';
 import { CardinalFacing } from '../logic/facing';
 import type { JourneyRecorder } from './journey';
@@ -16,6 +15,7 @@ import type { StoryKit } from './Story';
 import { TalkScene } from './TalkScene';
 import { CircleSpot, type Hotspot, type StoryScene } from './scene';
 import type { DialogueScreen, ResultScreen } from './screens';
+import { standBystander } from './bystander';
 
 /** 마을 쪽에서 쓰는 화면들. */
 export interface VillageScreens {
@@ -57,12 +57,12 @@ export class VillageWing {
     strikeFor: (spec: ActorSpec<FigureClip>) => StrikeStyle,
     standFor: (spec: ActorSpec<FigureClip>) => StandInOptions = () => ({}),
   ): Promise<StagedVillage> {
-    const { world, art, look, space, hero, angle } = kit;
-    const [stills, foeArt] = await Promise.all([
-      Promise.all(TOWNSFOLK.map((folk) => art.still(folk.image, folk.height))),
+    const { world, art, space, hero, angle } = kit;
+    const [people, foeArt] = await Promise.all([
+      // 주민은 집 앞에서 광장 쪽(가운데)을 보고 선다.
+      Promise.all(TOWNSFOLK.map((folk) => standBystander(kit, folk, { x: 0, z: 0 }))),
       Promise.all(RIVERSIDE.foes.map((spec) => art.create(spec.sheet, 'idle'))),
     ]);
-    TOWNSFOLK.forEach((folk, i) => world.add(new Prop(stills[i]!, folk.site, look)));
 
     const foes: Performer[] = RIVERSIDE.foes.map((spec, i) => {
       const lead = new ScriptedController();
@@ -87,6 +87,11 @@ export class VillageWing {
 
     const talkTo = (folk: FolkSpec): StoryScene => {
       hero.turnTo({ x: folk.site.x - hero.position.x, z: folk.site.z - hero.position.z });
+      // 말을 걸면 주민도 리시엔 쪽을 돌아본다.
+      people[TOWNSFOLK.indexOf(folk)]?.turnTo({
+        x: hero.position.x - folk.site.x,
+        z: hero.position.z - folk.site.z,
+      });
       return new TalkScene(this.screens.dialogue, this.lines(folk));
     };
 

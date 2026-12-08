@@ -1,7 +1,7 @@
 import type { CharacterBody } from '../game/entities/Character';
 import type { RoomSpec } from '../game/entities/Room';
 import type { Vec2 } from '../game/logic/view';
-import { SMITH } from './sprites';
+import { NPC_SHEETS } from './sprites';
 import { FORGE_SITE, type PropPlacement } from './town';
 
 /**
@@ -58,7 +58,7 @@ export const SMITH_SPOT: {
   readonly prompt: string;
 } = {
   start: { x: 1.0, z: -82.1 },
-  body: { speed: 0, radius: 0.5, height: SMITH.height },
+  body: { speed: 0, radius: 0.5, height: NPC_SHEETS.greta.height },
   talkRadius: 2.9,
   prompt: '대장장이 그레타와 이야기하기',
 };

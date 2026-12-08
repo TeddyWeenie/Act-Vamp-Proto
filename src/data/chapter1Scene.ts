@@ -6,6 +6,7 @@ import {
   BELLKEEPER,
   BLOOD_WARDEN,
   EDDA_CARDINAL,
+  NPC_SHEETS,
   RIFT_ECHO,
   SENTINEL,
   WOLF_CARDINAL,
@@ -19,6 +20,12 @@ import {
  * 누가 어떤 그림을 쓰는지도 여기서 정한다(그림 파일과 동작 표는 data/sprites.ts).
  * 좌표는 광장(data/town.ts의 TOWN_ISO, 비교용 탑뷰는 TOWN_TOP) 기준이다. 두 배치는 북쪽 줄과 광장 자리가 같다.
  */
+
+/** 제자리에 서 있는 마을 사람: 4방향 대기 그림과 발밑 자리. */
+export interface NpcSpec {
+  readonly sheet: SpriteSheet<FigureClip>;
+  readonly site: PropSite;
+}
 
 /** 서 있기만 하는 사람이나 물건. */
 export interface FixtureSpec {
@@ -50,9 +57,8 @@ export interface CompanionSpec extends ActorSpec<CardinalClip> {
 }
 
 /** 광장 서쪽에 서 있는 기록관. */
-export const ORIN: FixtureSpec & { readonly talkRadius: number; readonly prompt: string } = {
-  image: '/assets/props/orin.webp',
-  height: 2.3,
+export const ORIN: NpcSpec & { readonly talkRadius: number; readonly prompt: string } = {
+  sheet: NPC_SHEETS.orin,
   site: {
     x: -3.6,
     z: -2.6,

@@ -70,6 +70,7 @@ import { ResultScene } from './ResultScene';
 import { ScoredScene } from './ScoredScene';
 import { StoryDirector, type ExploreListener } from './StoryDirector';
 import { TalkScene } from './TalkScene';
+import { standBystander } from './bystander';
 import { TitleScene } from './TitleScene';
 import { VillageWing, type StagedVillage } from './VillageWing';
 import { CircleSpot, type Hotspot, type StoryScene } from './scene';
@@ -106,13 +107,15 @@ export class Chapter1Story implements Story, ExploreListener {
     const { world, hero, look, angle, space, art } = kit;
     this.sound = kit.sound;
 
-    const [fixtures, companionArt, foeArt, guardArt] = await Promise.all([
-      Promise.all([ORIN, REACTOR].map((fixture) => art.still(fixture.image, fixture.height))),
+    const [reactorArt, orin, companionArt, foeArt, guardArt] = await Promise.all([
+      art.still(REACTOR.image, REACTOR.height),
+      // 기록관은 광장 가운데(동료가 처음 서 있는 쪽)를 보고 선다.
+      standBystander(kit, ORIN, { x: 0, z: 0 }),
       Promise.all(COMPANIONS.map((spec) => art.create(spec.sheet, 'frontIdle'))),
       Promise.all(SENTINELS.map((spec) => art.create(spec.sheet, 'idle'))),
       Promise.all(CORE_GUARDS.map((spec) => art.create(spec.sheet, 'idle'))),
     ]);
-    [ORIN, REACTOR].forEach((fixture, i) => world.add(new Prop(fixtures[i]!, fixture.site, look)));
+    world.add(new Prop(reactorArt, REACTOR.site, look));
 
     // 공격 방식: 근접형은 달려가서 때리고, 원거리형은 룬 탄을 쏜다.
     const styles: Readonly<Record<Reach, StrikeStyle>> = {
@@ -317,6 +320,7 @@ export class Chapter1Story implements Story, ExploreListener {
 
     const talkToOrin = (): StoryScene => {
       hero.turnTo(this.toward(hero.position, ORIN.site));
+      orin.turnTo(this.toward(ORIN.site, hero.position));
       const stage = this.campaign.stage;
       if (stage !== 0) return new TalkScene(dialogue, [ARCHIVIST_AFTER[stage as 1 | 2 | 3]]);
       return new TalkScene(dialogue, INTRO, (choice) => {
