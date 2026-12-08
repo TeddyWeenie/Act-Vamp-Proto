@@ -35,6 +35,8 @@ export class StandIn extends Character<FigureClip> {
     super(sprite, body, space, controller, start, facing);
     this.diagonalArt = options.diagonalArt ?? false;
     this.launchWindUp = options.dashWindUp ?? 0;
+    // 그림은 한쪽 대기 그림('idle')으로 만들어 두므로, 대각선 그림을 쓰면 처음 나타날 때부터 그 대각선 대기 그림으로 바꿔 둔다.
+    if (this.diagonalArt) this.show('idle');
   }
 
   private readonly diagonalArt: boolean;

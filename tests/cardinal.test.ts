@@ -478,6 +478,10 @@ describe('대각선 그림을 쓰는 적(아이소메트릭 대형)', () => {
     return { sprite, controller, body };
   };
 
+  it('처음 나타날 때부터 대각선 대기 그림이다(예전 한쪽 그림이 보이지 않는다)', () => {
+    expect(foe(true).sprite.clip).toMatch(/^(fr|fl|br|bl)Idle$/);
+  });
+
   it('동료와 같은 규칙으로 대각선 기본 동작을 고른다: 걷기, 대기, 전투 대기, 대쉬, 공격', () => {
     const { sprite, controller, body } = foe(true);
     controller.intent = { dir: move(-1, -1), maxDistance: Infinity };
