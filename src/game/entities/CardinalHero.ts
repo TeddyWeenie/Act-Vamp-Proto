@@ -23,6 +23,7 @@ const CLIPS: Readonly<Record<Stance, DirectionClips>> = {
   hurt: { front: 'frontIdle', back: 'backIdle', left: 'leftIdle', right: 'rightHurt' },
   // 달리기는 전투에서 맞은편으로 달려들고 돌아올 때만 쓰므로 옆모습만 그렸다. 앞뒤로 달릴 때는 걷기 그림이다.
   run: { front: 'frontWalk', back: 'backWalk', left: 'leftRun', right: 'rightRun' },
+  lunge: { front: 'frontWalk', back: 'backWalk', left: 'leftRun', right: 'rightRun' },
 };
 
 /** [앞|뒤][오른쪽|왼쪽] 대각선의 공격 그림. */
@@ -37,6 +38,8 @@ function motionFor(pose: Exclude<Stance, 'attack'>, armed: boolean): BasicMotion
     case 'walk':
       return 'walk';
     case 'run':
+      return 'run';
+    case 'lunge':
       return 'dash';
     case 'hurt':
       return 'ready';

@@ -29,6 +29,7 @@ export class StandIn extends Character<FigureClip> {
       const { back, left } = facing.diagonal;
       return DIAGONAL_ATTACK[`${back ? 'b' : 'f'}${left ? 'l' : 'r'}`];
     }
-    return stance === 'hurt' ? 'idle' : stance;
+    if (stance === 'hurt') return 'idle';
+    return stance === 'lunge' ? 'run' : stance;
   }
 }

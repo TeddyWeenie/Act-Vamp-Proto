@@ -6,7 +6,6 @@ import type { Vec2 } from '../logic/view';
 import {
   CHARACTER_STATES,
   LUNGE_PACE,
-  RUN_PACE,
   type CharacterActions,
   type CharacterState,
   type Stance,
@@ -131,7 +130,7 @@ export abstract class Character<Clip extends string>
   }
 
   show(pose: Stance, restart = false): void {
-    if (pose !== 'run') this.dashing = false;
+    if (pose !== 'lunge') this.dashing = false;
     this.pose = pose;
     this.sprite.play(this.clipFor(pose, this.direction), restart);
   }
@@ -205,8 +204,8 @@ export abstract class Character<Clip extends string>
   }
 
   walk(intent: MoveIntent, dt: number): boolean {
-    // 달려들기는 제자리에서 웅크렸다 박차는 칸이 끝난 뒤에 몸이 나간다(그동안 미끄러지지 않게).
-    const dashing = (intent.pace ?? 1) >= RUN_PACE;
+    // 돌진은 제자리에서 웅크렸다 박차는 칸이 끝난 뒤에 몸이 나간다(그동안 미끄러지지 않게). 달리기는 바로 나간다.
+    const dashing = (intent.pace ?? 1) >= LUNGE_PACE;
     if (dashing && !this.dashing) {
       this.launchLeft = this.launchWindUp;
       this.sinceAfterimage = AFTERIMAGE_STEP; // 박차는 자리에 첫 잔상을 남긴다.
@@ -222,7 +221,7 @@ export abstract class Character<Clip extends string>
     const next = this.space.move(this.current, intent.dir, distance, this.body.radius);
     const moved = Math.hypot(next.x - this.current.x, next.z - this.current.z);
     this.direction = this.facingRule.next(intent.dir, this.direction);
-    if ((intent.pace ?? 1) >= LUNGE_PACE) {
+    if (dashing) {
       const listener = this.launchListener;
       this.launchListener = null;
       listener?.({ ...this.current }, { ...intent.dir });
