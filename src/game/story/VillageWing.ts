@@ -8,7 +8,7 @@ import type { Performer } from '../battle/BattleActor';
 import type { StrikeStyle } from '../battle/StrikeStyle';
 import { ScriptedController } from '../control/ScriptedController';
 import { Prop } from '../entities/Prop';
-import { StandIn } from '../entities/StandIn';
+import { StandIn, type StandInOptions } from '../entities/StandIn';
 import { CardinalFacing } from '../logic/facing';
 import type { JourneyRecorder } from './journey';
 import { ResultScene } from './ResultScene';
@@ -55,6 +55,7 @@ export class VillageWing {
     kit: StoryKit,
     fight: OpenFight,
     strikeFor: (spec: ActorSpec<FigureClip>) => StrikeStyle,
+    standFor: (spec: ActorSpec<FigureClip>) => StandInOptions = () => ({}),
   ): Promise<StagedVillage> {
     const { world, art, look, space, hero, angle } = kit;
     const [stills, foeArt] = await Promise.all([
@@ -66,7 +67,15 @@ export class VillageWing {
     const foes: Performer[] = RIVERSIDE.foes.map((spec, i) => {
       const lead = new ScriptedController();
       const body = world.add(
-        new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, new CardinalFacing(angle.azimuth)),
+        new StandIn(
+          foeArt[i]!,
+          spec.body,
+          space,
+          lead,
+          spec.start,
+          new CardinalFacing(angle.azimuth),
+          standFor(spec),
+        ),
       );
       kit.sight.include(body);
       return { body, lead, style: strikeFor(spec) };

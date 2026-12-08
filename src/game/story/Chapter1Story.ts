@@ -54,7 +54,7 @@ import { BattleGround } from '../entities/BattleGround';
 import { CardinalHero } from '../entities/CardinalHero';
 import type { Character } from '../entities/Character';
 import { Prop } from '../entities/Prop';
-import { StandIn } from '../entities/StandIn';
+import { StandIn, type StandInOptions } from '../entities/StandIn';
 import { impactTime, launchTime } from '../logic/animation';
 import { CardinalFacing } from '../logic/facing';
 import type { FormationShape } from '../logic/formation';
@@ -152,15 +152,20 @@ export class Chapter1Story implements Story, ExploreListener {
       });
       return { ...enter(body, lead, companionStyle(spec)), id: spec.id, lag: spec.lag };
     });
+    // 적도 대각선 대형에서는 3D 렌더 기본 동작(대기·걷기·전투 대기·대쉬)을 바라보는 대각선대로 쓴다.
+    const foeOptions = (spec: ActorSpec<FigureClip>): StandInOptions =>
+      this.formation.axis === 'diagonal'
+        ? { diagonalArt: true, dashWindUp: launchTime(spec.sheet.clips.frDash) }
+        : {};
     const foes = SENTINELS.map((spec, i) => {
       const lead = new ScriptedController();
-      const body = new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing());
+      const body = new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing(), foeOptions(spec));
       return enter(body, lead, foeStyle(spec));
     });
     // 보스는 철퇴로 땅을 울리는 고유한 내려치기를 쓴다.
     const guards = CORE_GUARDS.map((spec, i) => {
       const lead = new ScriptedController();
-      const body = new StandIn(guardArt[i]!, spec.body, space, lead, spec.start, facing());
+      const body = new StandIn(guardArt[i]!, spec.body, space, lead, spec.start, facing(), foeOptions(spec));
       const slam = (): StrikeStyle => new BellSlam(kit.effects, foeLead(spec.sheet) ?? undefined);
       return enter(body, lead, i === 0 ? slam() : foeStyle(spec));
     });
@@ -347,6 +352,7 @@ export class Chapter1Story implements Story, ExploreListener {
       kit,
       fight,
       foeStyle,
+      foeOptions,
     );
     this.village = village;
     hotspots.push(...village.hotspots);

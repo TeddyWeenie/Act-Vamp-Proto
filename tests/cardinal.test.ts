@@ -1,6 +1,14 @@
 import { Group } from 'three';
 import { describe, expect, it } from 'vitest';
-import { EDDA_CARDINAL, LUCIEN_CARDINAL, WOLF_CARDINAL, type CardinalClip } from '../src/data/sprites';
+import {
+  EDDA_CARDINAL,
+  LUCIEN_CARDINAL,
+  SENTINEL,
+  WOLF_CARDINAL,
+  type CardinalClip,
+  type FigureClip,
+} from '../src/data/sprites';
+import { StandIn } from '../src/game/entities/StandIn';
 import type { WalkableSpace, SpriteAnimator } from '../src/game/capabilities';
 import type { CharacterController, MoveIntent } from '../src/game/control/controller';
 import { CardinalHero, type CardinalHeroOptions } from '../src/game/entities/CardinalHero';
@@ -451,5 +459,49 @@ describe('탑뷰 시안 스프라이트 표', () => {
     for (const pose of ['Idle', 'Walk', 'Attack'] as const) {
       expect(LUCIEN_CARDINAL.clips[`left${pose}`].url).not.toBe(LUCIEN_CARDINAL.clips[`right${pose}`].url);
     }
+  });
+});
+
+describe('대각선 그림을 쓰는 적(아이소메트릭 대형)', () => {
+  const foe = (diagonalArt: boolean) => {
+    const sprite = new FakeSprite();
+    const controller = new ScriptedController();
+    const body = new StandIn(
+      sprite as unknown as SpriteAnimator<FigureClip>,
+      { speed: 4, radius: 0.4, height: 2 },
+      openField,
+      controller,
+      { x: 0, z: 0 },
+      new CardinalFacing(TOP.azimuth),
+      { diagonalArt, dashWindUp: diagonalArt ? launchTime(SENTINEL.clips.frDash) : 0 },
+    );
+    return { sprite, controller, body };
+  };
+
+  it('동료와 같은 규칙으로 대각선 기본 동작을 고른다: 걷기, 대기, 전투 대기, 대쉬, 공격', () => {
+    const { sprite, controller, body } = foe(true);
+    controller.intent = { dir: move(-1, -1), maxDistance: Infinity };
+    body.update(0.1);
+    body.update(0.1);
+    expect(sprite.clip).toBe('flWalk');
+    controller.intent = null;
+    body.update(0.1);
+    expect(sprite.clip).toBe('flIdle');
+    body.setArmed(true);
+    expect(sprite.clip).toBe('flReady');
+    body.show('lunge');
+    expect(sprite.clip).toBe('flDash');
+    body.show('attack');
+    expect(sprite.clip).toBe('flAttack');
+    expect(body.lunges).toBe(true);
+  });
+
+  it('대각선 그림을 끄면 예전처럼 한쪽 그림을 쓴다(위에서 내려다보는 대형, 대장장이)', () => {
+    const { sprite, controller, body } = foe(false);
+    controller.intent = { dir: move(-1, -1), maxDistance: Infinity };
+    body.update(0.1);
+    body.update(0.1);
+    expect(sprite.clip).toBe('walk');
+    expect(body.lunges).toBe(false);
   });
 });

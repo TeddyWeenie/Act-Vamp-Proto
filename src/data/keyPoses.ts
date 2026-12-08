@@ -184,3 +184,32 @@ export const BASIC_MOTIONS = {
 } as const;
 
 export const motionUrl = (strip: MotionStrip, dir: Diagonal): string => `${strip.base}-${dir}.webp`;
+
+/**
+ * 적 기본 동작 띠(2026-12-08). 공격 띠와 같은 렌더 설정(공격 첫 칸을 다시 렌더해 화소 차 0으로 맞춤)·같은 잘라내기 상자라
+ * 칸 크기와 발밑 자리가 그 적의 공격 띠와 같다. 적은 머리 붙이기 없이 몸 전체가 3D다.
+ * 대기·걷기 8장(12fps로 렌더, 대기는 동료처럼 천천히 넘긴다), 전투 대기 6장(첫 칸 = 공격 첫 칸), 대쉬는 동료와 같은 키 포즈 5장이다.
+ * 달리기 그림은 없어서 공격하고 돌아올 때는 걷기 띠를 빨리 넘긴다.
+ * 균열의 잔향은 뼈대가 없어 몸 전체가 둥실 떠서 움직이고, 재의 종지기는 보폭이 짧고 무겁게 디딘다.
+ */
+const foeMotions = (who: keyof typeof FOE_ATTACK_KEYS): Readonly<Record<BasicMotion, MotionStrip>> => {
+  const cell = FOE_ATTACK_KEYS[who].cell;
+  const strip = (file: string, frames: number, fps: number): MotionStrip => ({
+    ...motion(who, file, frames, fps),
+    cell,
+  });
+  return {
+    idle: strip('idle', 8, IDLE_FPS),
+    walk: strip('walk', 8, STEP_FPS),
+    ready: strip('combat-idle', 6, READY_FPS),
+    run: strip('walk', 8, RUN_FPS),
+    dash: { ...strip('dash', 5, STEP_FPS), holds: [0.08, 0.14, 0.07, 0.06, 0.1], launch: 4 },
+  };
+};
+
+export const FOE_MOTIONS = {
+  sentinel: foeMotions('sentinel'),
+  warden: foeMotions('warden'),
+  echo: foeMotions('echo'),
+  bellkeeper: foeMotions('bellkeeper'),
+} as const;

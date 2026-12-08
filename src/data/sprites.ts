@@ -6,6 +6,7 @@ import {
   DIAGONALS,
   EDA_CAST_KEYS,
   FOE_ATTACK_KEYS,
+  FOE_MOTIONS,
   KEY_POSE_FIGURE_PX,
   LUCIEN_THRUST_KEYS,
   WOLF_SLASH_KEYS,
@@ -387,7 +388,7 @@ export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
 );
 
 /** 방향 없이 자세마다 그림 하나를 쓰는 인물(적, 대장장이)의 그림 이름. 기본 자세에 달리기를 더한다. */
-export type FigureClip = Pose | 'run' | DiagonalAttackClip;
+export type FigureClip = Pose | 'run' | DiagonalAttackClip | DiagonalMotionClip;
 
 /**
  * 적의 키 포즈 공격 띠 첫 칸(앞-오른쪽)의 머리 꼭대기~땅 높이(px)와, 기존 대기 그림(512px 칸)의 같은 높이.
@@ -430,6 +431,8 @@ function foeSheet(
       // 적에게 달려들 때의 빠른 이동. 걷기처럼 왼쪽을 보고 그렸고 오른쪽으로 돌아갈 때는 뒤집는다.
       run: { url: file('run'), faces: 'left', ...sprint, scale: scales.run ?? 1, cellAspect: runAspect },
       ...diagonalAttacks(FOE_ATTACK_KEYS[folder], FOE_FIGURE_PX[folder].idle, FOE_FIGURE_PX[folder].key),
+      // 아이소메트릭 대형의 기본 동작(대기·걷기·전투 대기·대쉬). 공격 띠와 같은 렌더라 크기 보정도 같다.
+      ...diagonalMotions(FOE_MOTIONS[folder], FOE_FIGURE_PX[folder].idle, FOE_FIGURE_PX[folder].key),
     },
   };
 }
@@ -494,6 +497,14 @@ function sameAttackEverywhere(attack: SpriteClip): Record<DiagonalAttackClip, Sp
   >;
 }
 
+/** 대각선 동작 그림이 없는 인물: 모든 대각선 동작 칸에 같은 그림을 쓴다. */
+function sameMotionEverywhere(still: SpriteClip): Record<DiagonalMotionClip, SpriteClip> {
+  const motions: BasicMotion[] = ['idle', 'walk', 'ready', 'run', 'dash'];
+  return Object.fromEntries(
+    DIAGONALS.flatMap((dir) => motions.map((motion) => [diagonalMotionClip(dir, motion), still])),
+  ) as Record<DiagonalMotionClip, SpriteClip>;
+}
+
 export const SMITH: SpriteSheet<FigureClip> = {
   height: 2.5,
   clips: {
@@ -503,5 +514,7 @@ export const SMITH: SpriteSheet<FigureClip> = {
     attack: SMITH_STRIKE,
     // 어느 쪽을 보든 같은 망치질이다.
     ...sameAttackEverywhere(SMITH_STRIKE),
+    // 대장장이는 대각선 그림을 쓰지 않지만(StandIn diagonalArt 꺼짐) 그림 표의 약속을 지키려 서 있는 그림을 넣어 둔다.
+    ...sameMotionEverywhere({ url: '/assets/sprites/smith/idle.webp', faces: 'center', ...breath, scale: 1 }),
   },
 };

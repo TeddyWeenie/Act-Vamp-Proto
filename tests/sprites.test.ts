@@ -61,11 +61,29 @@ describe('동료와 적의 스프라이트 표', () => {
     }
   });
 
-  it('적의 한쪽 그림은 모두 왼쪽(아군 쪽)을 보고, 대각선 공격 그림은 뒤집지 않는다', () => {
+  it('적의 한쪽 그림은 모두 왼쪽(아군 쪽)을 보고, 대각선 공격·기본 동작 그림은 뒤집지 않는다', () => {
     for (const sheet of [SENTINEL, RIFT_ECHO, BELLKEEPER, BLOOD_WARDEN]) {
       for (const [name, clip] of Object.entries(sheet.clips)) {
-        expect(clip.faces).toBe(/^(fr|fl|br|bl)Attack$/.test(name) ? 'center' : 'left');
+        expect(clip.faces).toBe(/^(fr|fl|br|bl)[A-Z]/.test(name) ? 'center' : 'left');
       }
+    }
+  });
+
+  it('적 네 종의 기본 동작은 공격 띠와 같은 칸·크기 보정을 쓰고, 대쉬는 날기 칸에서 멈춘다', () => {
+    for (const sheet of [SENTINEL, RIFT_ECHO, BELLKEEPER, BLOOD_WARDEN]) {
+      const attack = sheet.clips.frAttack;
+      for (const name of ['frIdle', 'flWalk', 'brReady', 'blDash'] as const) {
+        const clip = sheet.clips[name];
+        expect(clip.scale).toBe(attack.scale);
+        expect(clip.cellAspect).toBe(attack.cellAspect);
+        expect(clip.footMargin).toBe(attack.footMargin);
+      }
+      expect(sheet.clips.frReady.frames).toBe(6);
+      expect(sheet.clips.frDash.loop).toBe(false);
+      expect(sheet.clips.frDash.launch).toBe(4);
+      expect(
+        new Set(['frWalk', 'flWalk', 'brWalk', 'blWalk'].map((n) => sheet.clips[n as 'frWalk'].url)).size,
+      ).toBe(4);
     }
   });
 
