@@ -1,9 +1,10 @@
 import { Group } from 'three';
 import { describe, expect, it } from 'vitest';
-import { LUCIEN_CARDINAL, type CardinalClip } from '../src/data/sprites';
+import { EDDA_CARDINAL, LUCIEN_CARDINAL, WOLF_CARDINAL, type CardinalClip } from '../src/data/sprites';
 import type { WalkableSpace, SpriteAnimator } from '../src/game/capabilities';
 import type { CharacterController, MoveIntent } from '../src/game/control/controller';
-import { CardinalHero } from '../src/game/entities/CardinalHero';
+import { CardinalHero, type CardinalHeroOptions } from '../src/game/entities/CardinalHero';
+import { frameAt, launchTime } from '../src/game/logic/animation';
 import { CardinalFacing } from '../src/game/logic/facing';
 import { cardinalFacingFromMove, cardinalFacingToward, type Facing } from '../src/game/logic/movement';
 import { groundToScreen, inputToGround, topView, towardCamera } from '../src/game/logic/view';
@@ -114,7 +115,7 @@ const openField: WalkableSpace = {
   heightAt: () => 0,
 };
 
-function setup(hasHurtArt = false) {
+function setup(hasHurtArt = false, options: CardinalHeroOptions = {}) {
   const sprite = new FakeSprite();
   const controller = new ScriptedController();
   const hero = new CardinalHero(
@@ -124,7 +125,7 @@ function setup(hasHurtArt = false) {
     controller,
     { x: 0, z: 0 },
     new CardinalFacing(TOP.azimuth),
-    hasHurtArt,
+    { hasHurtArt, ...options },
   );
   const walk = (ix: number, iy: number) => {
     controller.intent = { dir: move(ix, iy), maxDistance: Infinity };
@@ -222,6 +223,114 @@ describe('맞았을 때 움찔하기', () => {
     plain.stop();
     plain.hero.wince();
     expect(plain.sprite.clip).toBe('rightIdle');
+  });
+});
+
+describe('대각선 그림을 쓰는 주인공(아이소메트릭)', () => {
+  const diagonalHero = () => setup(false, { diagonalArt: true });
+
+  it('대각선으로 걷고 서면 그 대각선의 걷기·대기 그림을 쓴다', () => {
+    const cases: [number, number, string][] = [
+      [1, -1, 'fr'],
+      [-1, -1, 'fl'],
+      [1, 1, 'br'],
+      [-1, 1, 'bl'],
+    ];
+    for (const [ix, iy, dir] of cases) {
+      const { sprite, walk, stop } = diagonalHero();
+      walk(ix, iy);
+      expect(sprite.clip).toBe(`${dir}Walk`);
+      stop();
+      expect(sprite.clip).toBe(`${dir}Idle`);
+    }
+  });
+
+  it('가로·세로로 걸어도 직전 쪽을 합쳐 가장 가까운 대각선 그림을 쓴다', () => {
+    const { sprite, walk } = diagonalHero();
+    walk(-1, -1);
+    walk(0, 1);
+    expect(sprite.clip).toBe('blWalk');
+    walk(1, 0);
+    expect(sprite.clip).toBe('brWalk');
+  });
+
+  it('무기를 들면(전투) 서 있을 때 전투 대기 그림이고, 거두면 다시 맵 대기 그림이다', () => {
+    const { sprite, hero, walk, stop } = diagonalHero();
+    walk(1, -1);
+    stop();
+    hero.setArmed(true);
+    expect(sprite.clip).toBe('frReady');
+    hero.show('run');
+    expect(sprite.clip).toBe('frDash');
+    hero.show('idle');
+    hero.setArmed(false);
+    expect(sprite.clip).toBe('frIdle');
+  });
+});
+
+describe('달려들기 전에 힘 모으기', () => {
+  it('힘을 모으는 동안은 제자리에 있다가 그 뒤에 나간다', () => {
+    const sprite = new FakeSprite();
+    const controller = new ScriptedController();
+    const hero = new CardinalHero(
+      sprite,
+      { speed: 4, radius: 0.4, height: 2 },
+      openField,
+      controller,
+      { x: 0, z: 0 },
+      new CardinalFacing(TOP.azimuth),
+      { diagonalArt: true, dashWindUp: 0.3 },
+    );
+    controller.intent = { dir: { x: 1, z: 0 }, maxDistance: Infinity, pace: 3 };
+    hero.update(0.1);
+    hero.update(0.1);
+    expect(hero.position.x).toBe(0);
+    expect(sprite.clip).toMatch(/Dash$/);
+    for (let i = 0; i < 3; i++) hero.update(0.1);
+    expect(hero.position.x).toBeGreaterThan(0);
+  });
+});
+
+describe('대각선 기본 동작 그림 표', () => {
+  const sheets = { LUCIEN_CARDINAL, WOLF_CARDINAL, EDDA_CARDINAL };
+  for (const [name, sheet] of Object.entries(sheets)) {
+    it(`${name}: 네 방향의 같은 동작은 길이·빠르기·크기가 같고 서로 다른 그림이다`, () => {
+      for (const motion of ['Idle', 'Walk', 'Ready', 'Dash'] as const) {
+        const clips = (['fr', 'fl', 'br', 'bl'] as const).map((d) => sheet.clips[`${d}${motion}`]);
+        for (const clip of clips) {
+          expect(clip.frames).toBe(clips[0]!.frames);
+          expect(clip.fps).toBe(clips[0]!.fps);
+          expect(clip.scale).toBe(clips[0]!.scale);
+          expect(clip.loop).toBe(clips[0]!.loop);
+          expect(clip.holds).toEqual(clips[0]!.holds);
+          expect(clip.faces).toBe('center');
+        }
+        expect(new Set(clips.map((c) => c.url)).size).toBe(4);
+      }
+    });
+
+    it(`${name}: 전투 대기와 공격은 같은 크기로 보여 공격으로 넘어갈 때 튀지 않는다`, () => {
+      for (const d of ['fr', 'fl', 'br', 'bl'] as const) {
+        expect(sheet.clips[`${d}Ready`].scale).toBe(sheet.clips[`${d}Attack`].scale);
+        expect(sheet.clips[`${d}Ready`].footMargin).toBe(sheet.clips[`${d}Attack`].footMargin);
+      }
+    });
+  }
+
+  it('대쉬는 달리기가 아니라 한 번 튀어 나가 날기 칸에서 멈추는 키 포즈다', () => {
+    for (const sheet of [LUCIEN_CARDINAL, WOLF_CARDINAL]) {
+      const dash = sheet.clips.frDash;
+      expect(dash.loop).toBe(false);
+      expect(dash.launch).toBe(dash.frames - 1);
+      expect(launchTime(dash)).toBeCloseTo(0.35);
+      expect(frameAt(dash, 5)).toBe(dash.frames - 1);
+    }
+    expect(launchTime(EDDA_CARDINAL.clips.frDash)).toBe(0);
+  });
+
+  it('원거리형 에다는 대쉬 그림이 없어 걷기 그림으로 움직인다', () => {
+    expect(EDDA_CARDINAL.clips.frDash.url).toBe(EDDA_CARDINAL.clips.frWalk.url);
+    expect(WOLF_CARDINAL.clips.frDash.url).not.toBe(WOLF_CARDINAL.clips.frWalk.url);
   });
 });
 

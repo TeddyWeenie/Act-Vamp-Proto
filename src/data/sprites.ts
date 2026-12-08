@@ -2,6 +2,7 @@ import type { Clip } from '../game/logic/animation';
 import type { Pose } from '../game/states/characterStates';
 
 import {
+  BASIC_MOTIONS,
   DIAGONALS,
   EDA_CAST_KEYS,
   FOE_ATTACK_KEYS,
@@ -9,8 +10,11 @@ import {
   LUCIEN_THRUST_KEYS,
   WOLF_SLASH_KEYS,
   keyPoseUrl,
+  motionUrl,
+  type BasicMotion,
   type Diagonal,
   type KeyPoseStrip,
+  type MotionStrip,
 } from './keyPoses';
 import { CELL } from './spriteCell';
 
@@ -92,10 +96,28 @@ export type CardinalClip =
   | 'rightHurt'
   | 'leftRun'
   | 'rightRun'
-  | DiagonalAttackClip;
+  | DiagonalAttackClip
+  | DiagonalMotionClip;
 
 /** 대각선 네 방향 공격 그림의 이름(앞-오른쪽, 앞-왼쪽, 뒤-오른쪽, 뒤-왼쪽). 아이소메트릭 전투에서 바라보는 대각선에 맞춰 쓴다. */
 export type DiagonalAttackClip = 'frAttack' | 'flAttack' | 'brAttack' | 'blAttack';
+
+/**
+ * 대각선 네 방향 기본 동작 그림의 이름. 대기(Idle), 걷기(Walk), 전투 대기(Ready), 대쉬(Dash).
+ * 아이소메트릭 화면에서는 맵에서도 전투에서도 늘 대각선 쪽을 보고 선다.
+ */
+export type DiagonalMotionClip = `${Diagonal}${'Idle' | 'Walk' | 'Ready' | 'Dash'}`;
+
+const MOTION_SUFFIX: Readonly<Record<BasicMotion, 'Idle' | 'Walk' | 'Ready' | 'Dash'>> = {
+  idle: 'Idle',
+  walk: 'Walk',
+  ready: 'Ready',
+  dash: 'Dash',
+};
+
+/** 대각선과 동작에서 그 그림 이름을 만든다. */
+export const diagonalMotionClip = (dir: Diagonal, motion: BasicMotion): DiagonalMotionClip =>
+  `${dir}${MOTION_SUFFIX[motion]}`;
 
 /** 대각선 방향과 그 공격 그림 이름. */
 export const DIAGONAL_ATTACK: Readonly<Record<Diagonal, DiagonalAttackClip>> = {
@@ -133,6 +155,39 @@ function diagonalAttacks(
     DiagonalAttackClip,
     SpriteClip
   >;
+}
+
+/**
+ * 기본 동작 띠(keyPoses.ts의 BASIC_MOTIONS)를 대각선 네 방향 그림으로 만든다. 공격 키 포즈와 같은 렌더라
+ * 크기 보정도 같은 값을 써서(idleFigurePx, figurePx는 diagonalAttacks와 같음) 동작이 바뀌어도 키가 튀지 않는다.
+ */
+function diagonalMotions(
+  strips: Readonly<Record<BasicMotion, MotionStrip>>,
+  idleFigurePx: number,
+  figurePx: number,
+): Record<DiagonalMotionClip, SpriteClip> {
+  const entries: [DiagonalMotionClip, SpriteClip][] = [];
+  for (const motion of Object.keys(strips) as BasicMotion[]) {
+    const strip = strips[motion];
+    const { w, h, footY } = strip.cell;
+    for (const dir of DIAGONALS)
+      entries.push([
+        diagonalMotionClip(dir, motion),
+        {
+          url: motionUrl(strip, dir),
+          faces: 'center',
+          frames: strip.frames,
+          fps: strip.fps,
+          loop: strip.holds === undefined,
+          ...(strip.holds && { holds: strip.holds }),
+          ...(strip.launch !== undefined && { launch: strip.launch }),
+          scale: idleFigurePx / CELL / (figurePx / h),
+          cellAspect: w / h,
+          footMargin: ((h - footY) / h) * CELL,
+        },
+      ]);
+  }
+  return Object.fromEntries(entries) as Record<DiagonalMotionClip, SpriteClip>;
 }
 
 const lucienTop = (file: string) => `/assets/sprites/lucien-top/${file}.webp`;
@@ -198,6 +253,8 @@ export const LUCIEN_CARDINAL: SpriteSheet<CardinalClip> = {
     },
     // 레이피어 찌르기 키 포즈 7장(대각선 네 방향). 대기 그림의 키(457px)에 맞춘다.
     ...diagonalAttacks(LUCIEN_THRUST_KEYS, 457, KEY_POSE_FIGURE_PX.lucien),
+    // 대각선 기본 동작(대기·걷기·전투 대기·대쉬). 찌르기와 같은 크기로 맞춘다.
+    ...diagonalMotions(BASIC_MOTIONS.lucien, 457, KEY_POSE_FIGURE_PX.lucien),
   },
 };
 
@@ -215,11 +272,14 @@ function companionSheet(
   scales: CardinalScales,
   attackAspect: number,
   /** 달리기 그림(왼쪽·오른쪽)이 있는지. 달려들지 않는 원거리형은 없어서 걷기 그림을 쓴다. */
-  runs = false,
+  runs: boolean,
   /** 방향마다 따로 렌더한 공격 그림. 있으면 오른쪽 그림 하나를 모든 방향에 쓰는 대신 이것을 쓴다. */
-  attacks?: Readonly<Record<'frontAttack' | 'backAttack' | 'leftAttack' | 'rightAttack', SpriteClip>>,
+  attacks:
+    Readonly<Record<'frontAttack' | 'backAttack' | 'leftAttack' | 'rightAttack', SpriteClip>> | undefined,
   /** 대각선 네 방향 공격 그림. 없으면 옆 공격 그림을 대각선에도 쓴다(앞쪽 대각선은 그 옆, 뒤쪽은 뒤 공격). */
-  diagonal?: Readonly<Record<DiagonalAttackClip, SpriteClip>>,
+  diagonal: Readonly<Record<DiagonalAttackClip, SpriteClip>> | undefined,
+  /** 대각선 네 방향 기본 동작 그림(아이소메트릭 화면용). */
+  motions: Readonly<Record<DiagonalMotionClip, SpriteClip>>,
 ): SpriteSheet<CardinalClip> {
   const file = (name: string) => `/assets/sprites/${folder}/${name}.webp`;
   const scale = (clip: CardinalClip) => scales[clip] ?? 1;
@@ -265,6 +325,7 @@ function companionSheet(
         brAttack: attacks?.backAttack ?? attack(),
         blAttack: attacks?.backAttack ?? attack(),
       }),
+      ...motions,
     },
   };
 }
@@ -308,6 +369,7 @@ export const WOLF_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
   },
   // 아이소메트릭 전투에서는 바라보는 대각선의 그림을 그대로 쓴다. 대기 그림의 키(456px)에 맞춘다.
   diagonalAttacks(WOLF_SLASH_KEYS, 456, KEY_POSE_FIGURE_PX.wolf),
+  diagonalMotions(BASIC_MOTIONS.wolf, 456, KEY_POSE_FIGURE_PX.wolf),
 );
 
 /** 에다(종이 오리기). 지팡이는 어느 방향에서나 오른손에 든다. 리시엔보다 조금 작다. */
@@ -320,6 +382,7 @@ export const EDDA_CARDINAL: SpriteSheet<CardinalClip> = companionSheet(
   undefined,
   // 지팡이 발사 키 포즈 6장(대각선 네 방향). 대기 그림의 키(454px)에 맞춘다.
   diagonalAttacks(EDA_CAST_KEYS, 454, KEY_POSE_FIGURE_PX.eda),
+  diagonalMotions(BASIC_MOTIONS.eda, 454, KEY_POSE_FIGURE_PX.eda),
 );
 
 /** 방향 없이 자세마다 그림 하나를 쓰는 인물(적, 대장장이)의 그림 이름. 기본 자세에 달리기를 더한다. */

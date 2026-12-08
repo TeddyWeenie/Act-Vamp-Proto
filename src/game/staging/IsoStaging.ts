@@ -5,6 +5,7 @@ import type { WalkableSpace } from '../capabilities';
 import type { CharacterController } from '../control/controller';
 import { CardinalHero } from '../entities/CardinalHero';
 import type { Character } from '../entities/Character';
+import { launchTime } from '../logic/animation';
 import { CardinalFacing } from '../logic/facing';
 import { isoView, type ViewAngle } from '../logic/view';
 import type { SpriteSource, Staging } from './Staging';
@@ -39,8 +40,12 @@ export class IsoStaging implements Staging {
     space: WalkableSpace,
     controller: CharacterController,
   ): Promise<Character<string>> {
-    const sprite = await sprites.create(LUCIEN_CARDINAL, 'frontIdle');
+    const sprite = await sprites.create(LUCIEN_CARDINAL, 'flIdle');
     const facing = new CardinalFacing(this.angle.azimuth);
-    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing, true);
+    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing, {
+      hasHurtArt: true,
+      diagonalArt: true,
+      dashWindUp: launchTime(LUCIEN_CARDINAL.clips.frDash),
+    });
   }
 }

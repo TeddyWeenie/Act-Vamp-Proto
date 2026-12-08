@@ -5,6 +5,7 @@ import type { Facing } from '../logic/movement';
 import type { Vec2 } from '../logic/view';
 import {
   CHARACTER_STATES,
+  RUN_PACE,
   type CharacterActions,
   type CharacterState,
   type Stance,
@@ -44,6 +45,13 @@ export abstract class Character<Clip extends string>
   private current: Vec2;
   private direction: Facing;
   private fallen = false;
+  /** 달려들기를 막 시작해 제자리에서 힘을 모으는 남은 시간(초)과, 지금 달리는 중인지. */
+  private launchLeft = 0;
+  private dashing = false;
+  /** 달려들기 전에 제자리에서 힘을 모으는 시간(초). 대쉬 그림의 웅크림·박차기 칸 길이다. 0이면 바로 달린다. */
+  protected launchWindUp = 0;
+  /** 전투 중이라 무기를 들고 있는지. 전투 대기 그림을 가진 인물은 서 있을 때 그 그림을 쓴다. */
+  private armedNow = false;
   private readonly recoilMotion = new Recoil();
   /** 사라지는 중이면 남은 시간과 전체 시간(초). */
   private vanishLeft = 0;
@@ -106,8 +114,21 @@ export abstract class Character<Clip extends string>
   }
 
   show(pose: Stance, restart = false): void {
+    if (pose !== 'run') this.dashing = false;
     this.pose = pose;
     this.sprite.play(this.clipFor(pose, this.direction), restart);
+  }
+
+  /** 전투에 들어가면 무기를 들고, 끝나면 거둔다. 그림만 바뀌고 움직임은 그대로다. */
+  setArmed(armed: boolean): void {
+    if (this.armedNow === armed) return;
+    this.armedNow = armed;
+    this.sprite.play(this.clipFor(this.pose, this.direction));
+  }
+
+  /** 무기를 들고 있는지(전투 중). */
+  protected get armed(): boolean {
+    return this.armedNow;
   }
 
   /** 걷지 않고 그 방향을 바라본다. 대화 상대나 전투의 맞은편을 볼 때 쓴다. */
@@ -167,6 +188,15 @@ export abstract class Character<Clip extends string>
   }
 
   walk(intent: MoveIntent, dt: number): boolean {
+    // 달려들기는 제자리에서 웅크렸다 박차는 칸이 끝난 뒤에 몸이 나간다(그동안 미끄러지지 않게).
+    const dashing = (intent.pace ?? 1) >= RUN_PACE;
+    if (dashing && !this.dashing) this.launchLeft = this.launchWindUp;
+    this.dashing = dashing;
+    if (dashing && this.launchLeft > 0) {
+      this.launchLeft -= dt;
+      this.direction = this.facingRule.next(intent.dir, this.direction);
+      return true;
+    }
     const distance = Math.min(this.body.speed * (intent.pace ?? 1) * dt, intent.maxDistance);
     if (distance <= 0) return true;
     const next = this.space.move(this.current, intent.dir, distance, this.body.radius);

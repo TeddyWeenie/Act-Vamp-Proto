@@ -41,6 +41,8 @@ export class TopStaging implements Staging {
     const sprite = await sprites.create(LUCIEN_CARDINAL, 'frontIdle');
     const facing = new CardinalFacing(this.angle.azimuth);
     // 리시엔은 맞는 그림이 있다(전투에서 서는 오른쪽).
-    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing, true);
+    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing, {
+      hasHurtArt: true,
+    });
   }
 }

@@ -108,6 +108,7 @@ export abstract class BattleActor {
 
   /** 대형의 자기 자리로 걸어간다. */
   moveTo(slot: Readonly<Vec2>): void {
+    this.body.setArmed(true);
     this.slot = { x: slot.x, z: slot.z };
     this.walk(this.slot, 1);
   }
@@ -200,6 +201,7 @@ export abstract class BattleActor {
 
   /** 전투가 끝나 자리를 떠나도 되게 한다. */
   dismiss(): void {
+    this.body.setArmed(false);
     this.lead.travel(null);
     this.route = null;
     this.slot = null;

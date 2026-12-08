@@ -55,7 +55,7 @@ import { CardinalHero } from '../entities/CardinalHero';
 import type { Character } from '../entities/Character';
 import { Prop } from '../entities/Prop';
 import { StandIn } from '../entities/StandIn';
-import { impactTime } from '../logic/animation';
+import { impactTime, launchTime } from '../logic/animation';
 import { CardinalFacing } from '../logic/facing';
 import type { FormationShape } from '../logic/formation';
 import type { Vec2 } from '../logic/view';
@@ -146,7 +146,10 @@ export class Chapter1Story implements Story, ExploreListener {
     const facing = () => new CardinalFacing(angle.azimuth);
     const companions = COMPANIONS.map((spec, i) => {
       const lead = new ScriptedController();
-      const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing());
+      const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing(), {
+        diagonalArt: this.formation.axis === 'diagonal',
+        dashWindUp: this.formation.axis === 'diagonal' ? launchTime(spec.sheet.clips.frDash) : 0,
+      });
       return { ...enter(body, lead, companionStyle(spec)), id: spec.id, lag: spec.lag };
     });
     const foes = SENTINELS.map((spec, i) => {
