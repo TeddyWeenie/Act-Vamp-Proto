@@ -21,6 +21,11 @@ const BOLT_SIZE = 1.25;
 /** 종이 조각 그림의 칸: 0 세모, 1 가는 조각, 2 찢긴 네모, 3 꽃잎, 4 별, 5 마름모. */
 const SCRAP_PETAL = 3;
 
+/** 대쉬 바람 그림의 크기(월드 단위), 그림 속 바람이 원래 올라가는 각도, 화면 방향에 맞춰 더 기울이는 한도(라디안). */
+const GUST_SIZE = 2.4;
+const GUST_RISE = 0.3;
+const GUST_TILT = 0.7;
+
 /** 효과 하나. 시간이 흐르면 스스로 움직이고, 끝나면 false를 돌려 치워지게 한다. */
 abstract class Spark {
   readonly sprite: Sprite;
@@ -319,6 +324,26 @@ export class PaperEffects extends Entity implements BattleEffects {
     this.flip('slash', 2.3, at, { life: 0.26, mirror: leftward, turn: (Math.random() - 0.5) * 0.4 });
   }
 
+  gust(at: Readonly<Vec3>, toward: Readonly<Vec2>): void {
+    // 그림은 왼쪽 아래 흙먼지에서 오른쪽(조금 위)으로 바람이 분다. 화면에서 가는 쪽에 맞춰 뒤집고 기울이며,
+    // 흙먼지가 박찬 발밑에 오도록 그림 가운데를 가는 쪽으로 조금 앞에 둔다.
+    const length = Math.hypot(toward.x, toward.z);
+    if (length === 0) return;
+    const dir = { x: toward.x / length, z: toward.z / length };
+    const screen = groundToScreen(dir, this.azimuth);
+    const leftward = screen.right < 0;
+    const tilt = Math.max(
+      -GUST_TILT,
+      Math.min(GUST_TILT, Math.atan2(screen.up, Math.abs(screen.right)) - GUST_RISE),
+    );
+    const center = {
+      x: at.x + dir.x * GUST_SIZE * 0.3,
+      y: at.y + GUST_SIZE * 0.3,
+      z: at.z + dir.z * GUST_SIZE * 0.3,
+    };
+    this.flip('dashWind', GUST_SIZE, center, { life: 0.42, mirror: leftward, turn: leftward ? -tilt : tilt });
+  }
+
   launch(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight {
     // 지팡이 끝에서 술식 고리가 열리며 탄이 나간다.
     this.flip('runeCast', 1.5, from, { life: 0.34 });
@@ -369,23 +394,6 @@ export class PaperEffects extends Entity implements BattleEffects {
         return done;
       },
     };
-  }
-
-  dash(at: Readonly<Vec3>, toward: Readonly<Vec2>): void {
-    // 그림은 오른쪽으로 달려 나가는 모양(흙먼지는 왼쪽 뒤로 튐, 속도선은 오른쪽을 가리킴)이다.
-    // 화면에서 왼쪽으로 달리면 좌우를 뒤집고, 위아래로 비스듬히 달리면 그만큼 살짝 기울인다.
-    const screen = groundToScreen({ x: toward.x, z: toward.z }, this.azimuth);
-    const leftward = screen.right < 0;
-    const length = Math.hypot(screen.right, screen.up) || 1;
-    const slope = Math.atan2(screen.up / length, Math.abs(screen.right) / length);
-    const tilt = Math.max(-0.6, Math.min(0.6, leftward ? -slope : slope));
-    this.flip('dashBurst', 1.9, { x: at.x, y: at.y + 0.25, z: at.z }, { life: 0.36, mirror: leftward });
-    this.flip(
-      'dashStreak',
-      1.7,
-      { x: at.x, y: at.y + 0.9, z: at.z },
-      { life: 0.3, mirror: leftward, turn: tilt },
-    );
   }
 
   toll(at: Readonly<Vec3>): void {

@@ -19,6 +19,7 @@ class FakeSprite implements SpriteAnimator<FigureClip> {
     this.clip = clip;
   }
   setOpacity(): void {}
+  leaveAfterimage(): void {}
   faceLeft(): void {}
   setPosition(): void {}
   update(): void {}

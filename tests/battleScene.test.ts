@@ -52,6 +52,7 @@ class FakeSprite implements SpriteAnimator<FigureClip> {
   setOpacity(opacity: number): void {
     this.opacity = opacity;
   }
+  leaveAfterimage(): void {}
   setPosition(x: number, z: number, height: number): void {
     this.root.position.set(x, height, z);
   }
@@ -140,9 +141,9 @@ class FakeEffects implements BattleEffects {
   toll(at: Readonly<Vec3>): void {
     this.tolls.push({ ...at });
   }
-  readonly dashes: Vec3[] = [];
-  dash(at: Readonly<Vec3>): void {
-    this.dashes.push({ ...at });
+  readonly gusts: Vec3[] = [];
+  gust(at: Readonly<Vec3>): void {
+    this.gusts.push({ ...at });
   }
   readonly slashes: Vec3[] = [];
   slash(at: Readonly<Vec3>): void {
@@ -494,15 +495,5 @@ describe('그 자리에서 벌어지는 전투 장면', () => {
     // 땅에서 퍼지므로 높이는 0이고, 맞은 사람이 선 자리에 생긴다.
     expect(toll.y).toBe(0);
     expect(impact.lands.some((land) => Math.hypot(land.at.x - toll.x, land.at.z - toll.z) < 0.1)).toBe(true);
-  });
-
-  it('달려드는 근접형은 출발한 발밑에서 흙먼지를 일으킨다', () => {
-    const { scene, effects, run } = stage({ slam: true });
-    scene.begin();
-    run(60, () => 'guard');
-    // 종지기는 적 쪽(x 4 근처)에서 아군 쪽으로 달려 나가므로, 흙먼지는 땅 높이에서 적 진영 쪽에 생긴다.
-    expect(effects.dashes.length).toBeGreaterThan(0);
-    expect(effects.dashes[0]!.y).toBe(0);
-    expect(effects.dashes[0]!.x).toBeGreaterThan(1.5);
   });
 });

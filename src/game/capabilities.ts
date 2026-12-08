@@ -121,6 +121,8 @@ export interface SpriteAnimator<Clip extends string> extends Updatable {
   flash(seconds: number): void;
   /** 그림과 발밑 그림자를 함께 옅게 한다(1이면 그대로, 0이면 보이지 않음). 쓰러져 사라질 때 쓴다. */
   setOpacity(opacity: number): void;
+  /** 지금 모습 그대로 그 자리에 잔상을 하나 남긴다. 잔상은 몸이 떠나도 그 자리에서 잠깐 옅어지다 사라진다. */
+  leaveAfterimage(): void;
 }
 
 /** 장면에 세운 움직이지 않는 그림. 소품은 이것이 어떻게 그려지는지 알 필요가 없다. */
@@ -196,12 +198,12 @@ export interface BattleEffects {
   drain(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight;
   /** 종지기의 철퇴가 땅을 내리친 자리(at, 발밑 높이)에서 잿빛 충격 고리가 퍼지고 불티가 튄다. */
   toll(at: Readonly<Vec3>): void;
+  /** 대쉬로 박차고 나가는 자리(at, 발밑 높이)에서 흙먼지가 일고 바람이 toward 쪽으로 휘감기며 흩날린다. */
+  gust(at: Readonly<Vec3>, toward: Readonly<Vec2>): void;
   /** 근접 공격이 맞는 순간의 베기 자국. away는 휘두른 쪽(맞은 쪽 - 때린 쪽)이다. */
   slash(at: Readonly<Vec3>, away: Readonly<Vec2>): void;
   /** at(가슴 높이)에서 회복·배리어·방어 효과가 피어난다. */
   mend(at: Readonly<Vec3>, kind: MendEffect): void;
-  /** 근접형이 대상에게 달려들기 시작할 때: at(발밑)에서 흙먼지가 튀고 toward 쪽으로 빠르게 나는 속도선이 남는다. */
-  dash(at: Readonly<Vec3>, toward: Readonly<Vec2>): void;
   /** 쓰러진 적이 at(가슴 높이)에서 찢어진 종이와 종이 구름으로 흩어진다. size는 그 적의 키다. */
   vanish(at: Readonly<Vec3>, size: number): void;
 }

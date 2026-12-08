@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from 'three';
+import { Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from 'three';
 import { CELL, FIGURE_HEIGHT, FOOT_MARGIN, type SpriteSheet } from '../data/sprites';
 import type { SpriteAnimator } from '../game/capabilities';
 import { frameAt, isFinished } from '../game/logic/animation';
@@ -7,6 +7,17 @@ import { ORDER, type SpriteLook } from './look';
 
 /** 번쩍임이 가장 밝을 때의 불투명도. 1이면 그림이 완전히 하얀 실루엣이 된다. */
 const FLASH_PEAK = 0.85;
+
+/** 잔상이 남아 있는 시간(초), 처음 불투명도, 덧입히는 빛깔(살짝 푸른 흰빛이라 몸보다 가볍게 보인다). */
+const AFTERIMAGE_LIFE = 0.24;
+const AFTERIMAGE_OPACITY = 0.5;
+const AFTERIMAGE_TINT = new Color(0.62, 0.78, 1);
+
+/** 몸이 떠난 자리에 남은 모습 한 장. 그 순간의 칸을 그대로 들고 옅어지다 사라진다. */
+interface Afterimage {
+  readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  left: number;
+}
 
 /**
  * 그림의 모양(알파)만 빌려 하얗게 칠하는 재질. 맞은 순간 덮어 그려 번쩍이게 한다.
@@ -50,6 +61,7 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
   private left = false;
   private shownFrame = -1;
   /** 옅게 할 재질과 그 원래 불투명도(그림, 발밑 그림자). 번쩍임 재질은 따로 다룬다. */
+  private readonly afterimages: Afterimage[] = [];
   private readonly fadeable: { material: { opacity: number; transparent: boolean }; base: number }[] = [];
 
   constructor(
@@ -123,6 +135,28 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
     this.root.position.set(x, height, z);
   }
 
+  leaveAfterimage(): void {
+    const stage = this.root.parent;
+    if (!stage) return;
+    // 텍스처는 칸 좌표를 품고 있으니 복사해 두어야 몸이 다음 칸으로 넘어가도 잔상의 칸이 그대로다(그림 자체는 같이 쓴다).
+    const map = this.mesh.material.map!.clone();
+    const material = new MeshBasicMaterial({
+      map,
+      color: AFTERIMAGE_TINT,
+      transparent: true,
+      depthWrite: false,
+      opacity: AFTERIMAGE_OPACITY,
+    });
+    const mesh = new Mesh(this.mesh.geometry, material);
+    mesh.renderOrder = ORDER.sprite;
+    mesh.rotation.copy(this.mesh.rotation);
+    mesh.scale.copy(this.mesh.scale);
+    mesh.position.copy(this.root.position);
+    mesh.position.y += this.mesh.position.y;
+    stage.add(mesh);
+    this.afterimages.push({ mesh, left: AFTERIMAGE_LIFE });
+  }
+
   flash(seconds: number): void {
     this.flashLeft = seconds;
     this.flashSpan = seconds;
@@ -135,7 +169,24 @@ export class SpriteView<Name extends string> implements SpriteAnimator<Name> {
       this.flashLeft = Math.max(0, this.flashLeft - dt);
       this.showFlash();
     }
+    this.fadeAfterimages(dt);
     this.apply();
+  }
+
+  /** 잔상을 옅게 하고, 다 옅어진 것은 장면에서 빼고 버린다. */
+  private fadeAfterimages(dt: number): void {
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      const ghost = this.afterimages[i]!;
+      ghost.left -= dt;
+      if (ghost.left > 0) {
+        ghost.mesh.material.opacity = AFTERIMAGE_OPACITY * (ghost.left / AFTERIMAGE_LIFE);
+        continue;
+      }
+      ghost.mesh.removeFromParent();
+      ghost.mesh.material.map?.dispose();
+      ghost.mesh.material.dispose();
+      this.afterimages.splice(i, 1);
+    }
   }
 
   /** 처음 절반은 가장 밝게 두고, 나머지 동안 사그라든다. */

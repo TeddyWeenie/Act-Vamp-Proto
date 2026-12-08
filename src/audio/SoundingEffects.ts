@@ -53,9 +53,8 @@ export class SoundingEffects implements BattleEffects {
     this.inner.toll(at);
   }
 
-  /** 달려드는 소리는 발걸음이 맡으므로 그림만 띄운다. */
-  dash(at: Readonly<Vec3>, toward: Readonly<Vec2>): void {
-    this.inner.dash(at, toward);
+  gust(at: Readonly<Vec3>, toward: Readonly<Vec2>): void {
+    this.inner.gust(at, toward);
   }
 
   slash(at: Readonly<Vec3>, away: Readonly<Vec2>): void {

@@ -35,12 +35,13 @@ export const FX_SHEETS = {
   barrierUp: '/assets/fx/barrier-up.webp',
   /** 쓰러진 적이 보랏빛 연기 뭉치로 피어올라 사라짐. */
   vanish: '/assets/fx/vanish.webp',
+  /**
+   * 대쉬로 박차고 날아드는 순간의 바람: 발밑 흙먼지와 앞으로 휘감기는 바람 띠(오른쪽으로 분다).
+   * 원본과 지시문은 프로젝트 파일 nocturne-dash/에 있다.
+   */
+  dashWind: '/assets/fx/dash-wind.webp',
   /** 흩날리는 작은 조각 여섯 가지(칸마다 다른 모양, 흰색이라 색을 입혀 쓴다). */
   scraps: '/assets/fx/scraps.webp',
-  /** 근접형이 달려들 때 발밑에서 튀는 흙먼지 고리(오른쪽으로 달려 나가는 모양). */
-  dashBurst: '/assets/fx/dash-burst.webp',
-  /** 달려드는 몸 뒤에 남는 속도선(오른쪽을 가리킴). */
-  dashStreak: '/assets/fx/dash-streak.webp',
 } as const;
 
 export type FxSheetName = keyof typeof FX_SHEETS;

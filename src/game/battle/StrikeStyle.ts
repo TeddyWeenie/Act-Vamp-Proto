@@ -27,25 +27,20 @@ export class CloseStrike implements StrikeStyle {
     private readonly effects: BattleEffects | null = null,
     /** 휘두르기 시작해서 맞는 순간까지(초). 키 포즈로 만든 공격은 그 그림의 임팩트 칸에 맞춘다. */
     private readonly lead = STRIKE_LEAD,
-    /** 달려들 때의 흙먼지·속도선. 베기 자국을 아직 붙이지 않은 인물도 달려드는 효과는 받는다. */
-    private readonly dashEffects: BattleEffects | null = effects,
   ) {}
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     const target = targets[0];
     if (!target) return [];
+    const effects = this.effects;
     const beats: Beat[] = [
-      () => {
-        dashOff(this.dashEffects, attacker, target);
-        return attacker.charge(target);
-      },
+      () => attacker.charge(target, effects ? (feet, toward) => effects.gust(feet, toward) : undefined),
       () => {
         attacker.face(target);
         attacker.strike();
         return this.lead;
       },
     ];
-    const effects = this.effects;
     if (effects) {
       beats.push(() => {
         const away = {
@@ -100,15 +95,6 @@ export class CastStrike implements StrikeStyle {
   }
 }
 
-/** 달려들기 시작하는 자리에 흙먼지와 속도선을 띄운다. 효과가 없으면 아무것도 하지 않는다. */
-function dashOff(effects: BattleEffects | null, attacker: BattleActor, target: BattleActor): void {
-  if (!effects) return;
-  effects.dash(attacker.feet, {
-    x: target.position.x - attacker.position.x,
-    z: target.position.z - attacker.position.z,
-  });
-}
-
 /** 기다림 하나: 효과가 다 닿을 때까지. */
 function untilLanded(flight: Flight): Hold {
   return {
@@ -134,10 +120,7 @@ export class BloodMoonThrust implements StrikeStyle {
     this.target = target ?? null;
     if (!target) return [];
     return [
-      () => {
-        dashOff(this.effects, attacker, target);
-        return attacker.charge(target);
-      },
+      () => attacker.charge(target, (feet, toward) => this.effects.gust(feet, toward)),
       () => {
         attacker.face(target);
         attacker.strike();
@@ -171,7 +154,7 @@ export class BellSlam implements StrikeStyle {
     /** 내려치기 시작해서 맞는 순간까지(초). 키 포즈 공격 그림은 그 그림의 임팩트 칸에 맞춘다. */
     lead = STRIKE_LEAD,
   ) {
-    this.close = new CloseStrike(null, lead, effects);
+    this.close = new CloseStrike(null, lead);
   }
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {

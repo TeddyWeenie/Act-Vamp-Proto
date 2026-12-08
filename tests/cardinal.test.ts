@@ -6,6 +6,7 @@ import type { CharacterController, MoveIntent } from '../src/game/control/contro
 import { CardinalHero, type CardinalHeroOptions } from '../src/game/entities/CardinalHero';
 import { frameAt, launchTime } from '../src/game/logic/animation';
 import { CardinalFacing } from '../src/game/logic/facing';
+import { LUNGE_PACE } from '../src/game/states/characterStates';
 import { cardinalFacingFromMove, cardinalFacingToward, type Facing } from '../src/game/logic/movement';
 import { groundToScreen, inputToGround, topView, towardCamera } from '../src/game/logic/view';
 
@@ -88,10 +89,11 @@ class FakeSprite implements SpriteAnimator<CardinalClip> {
     this.clip = clip;
   }
   setOpacity(): void {}
+  leaveAfterimage(): void {}
   faceLeft(left: boolean): void {
     this.left = left;
   }
-  setPosition(): void {}
+  setPosition(_x?: number, _z?: number): void {}
   update(): void {}
 }
 
@@ -288,6 +290,79 @@ describe('달려들기 전에 힘 모으기', () => {
     expect(sprite.clip).toMatch(/Dash$/);
     for (let i = 0; i < 3; i++) hero.update(0.1);
     expect(hero.position.x).toBeGreaterThan(0);
+  });
+});
+
+describe('한 번에 날아드는 돌진', () => {
+  class TrailSprite extends FakeSprite {
+    at = { x: 0, z: 0 };
+    readonly ghosts: { x: number; z: number }[] = [];
+    override setPosition(x: number, z: number): void {
+      this.at = { x, z };
+    }
+    override leaveAfterimage(): void {
+      this.ghosts.push({ ...this.at });
+    }
+  }
+
+  function lunger(pace: number) {
+    const sprite = new TrailSprite();
+    const controller = new ScriptedController();
+    const hero = new CardinalHero(
+      sprite,
+      { speed: 4, radius: 0.4, height: 2 },
+      openField,
+      controller,
+      { x: 0, z: 0 },
+      new CardinalFacing(TOP.azimuth),
+      { diagonalArt: true, dashWindUp: 0.2 },
+    );
+    // 5만큼 떨어진 자리까지 가는 길(GoTo처럼 남은 거리만큼만 간다).
+    controller.moveIntent = () =>
+      hero.position.x < 5 ? { dir: { x: 1, z: 0 }, maxDistance: 5 - hero.position.x, pace } : null;
+    return { hero, sprite };
+  }
+
+  it('대쉬 그림이 있는 인물만 돌진한다', () => {
+    expect(lunger(LUNGE_PACE).hero.lunges).toBe(true);
+    const plain = setup(false, { diagonalArt: true });
+    expect(plain.hero.lunges).toBe(false);
+  });
+
+  it('힘을 모은 뒤 한두 프레임 만에 붙고, 지나온 길에 고른 간격으로 잔상을 남긴다', () => {
+    const { hero, sprite } = lunger(LUNGE_PACE);
+    hero.update(0.05); // 서 있다가 걷기 상태로
+    hero.update(0.15);
+    expect(hero.position.x).toBe(0);
+    expect(sprite.ghosts).toHaveLength(0);
+    let frames = 0;
+    while (hero.position.x === 0 && frames < 10) (hero.update(1 / 30), frames++);
+    // 박차고 나서 30fps 세 프레임 안에 5만큼 떨어진 자리에 닿는다(초당 48).
+    for (let i = 0; i < 3; i++) hero.update(1 / 30);
+    expect(hero.position.x).toBeCloseTo(5);
+    expect(sprite.ghosts.length).toBeGreaterThanOrEqual(4);
+    expect(sprite.ghosts[0]!.x).toBe(0);
+    const gaps = sprite.ghosts.slice(1).map((g, i) => g.x - sprite.ghosts[i]!.x);
+    for (const gap of gaps) expect(gap).toBeCloseTo(gaps[0]!);
+    // 잔상을 남긴 뒤 그림은 다시 몸 자리로 돌아온다.
+    expect(sprite.at.x).toBeCloseTo(hero.position.x);
+  });
+
+  it('박차고 나가는 순간 한 번, 그 자리와 가는 쪽을 알린다(바람 이펙트 자리)', () => {
+    const { hero } = lunger(LUNGE_PACE);
+    const launches: { from: { x: number }; dir: { x: number } }[] = [];
+    hero.onNextLaunch((from, dir) => launches.push({ from, dir }));
+    for (let i = 0; i < 12; i++) hero.update(1 / 30);
+    expect(launches).toHaveLength(1);
+    expect(launches[0]!.from.x).toBe(0);
+    expect(launches[0]!.dir.x).toBe(1);
+  });
+
+  it('제자리로 돌아오는 달리기는 잔상을 남기지 않는다', () => {
+    const { hero, sprite } = lunger(2.4);
+    for (let i = 0; i < 20; i++) hero.update(0.05);
+    expect(hero.position.x).toBeGreaterThan(0);
+    expect(sprite.ghosts).toHaveLength(0);
   });
 });
 
