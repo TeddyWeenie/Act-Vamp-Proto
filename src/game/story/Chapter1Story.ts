@@ -17,6 +17,7 @@ import {
   AMBUSH_RADIUS,
   COMPANIONS,
   CORE_GATE,
+  CORE_PARTY_SPOTS,
   CORE_GUARDS,
   HERO_REACH,
   ORIN,
@@ -301,8 +302,16 @@ export class Chapter1Story implements Story, ExploreListener {
 
     /** 핵심부에 들어서면 봉인 안에서 종지기와 파수기가 깨어나고, 대화 뒤에 싸움이 붙는다. */
     const enterCore = (): StoryScene => {
+      // 문 근처 어디서 들어가도 문지기가 일행 위에 나타나지 않도록, 일행을 문지기 앞 정해진 자리에 세운다.
+      const [heroSpot, ...companionSpots] = CORE_PARTY_SPOTS;
+      hero.placeAt(heroSpot!);
+      escort.regroup(companionSpots);
+      // 대화하는 동안 동료가 주인공 뒤로 다시 따라붙지 않게 세운다. 탐색으로 돌아오면 exploring()이 다시 따르게 한다.
+      escort.halt();
       for (const guard of guards) guard.body.setVisible(true);
-      hero.turnTo(this.toward(hero.position, CORE_GUARDS[0]!.start));
+      for (const companion of companions)
+        companion.body.turnTo(this.toward(companion.body.position, guards[0]!.body.position));
+      hero.turnTo(this.toward(hero.position, guards[0]!.body.position));
       return new TalkScene(dialogue, REACTOR_CORE, bossBattle);
     };
 

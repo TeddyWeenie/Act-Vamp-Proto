@@ -1,4 +1,4 @@
-import { screenRight, screenUp, type Vec2 } from './view';
+import { screenRight, screenUp, type Vec2, type ViewAngle } from './view';
 
 /**
  * 전투 대형의 방향. sides는 아군이 화면 왼쪽, 적이 오른쪽. ranks는 아군이 화면 아래, 적이 위.
@@ -14,6 +14,8 @@ export interface FormationShape {
   readonly reach: number;
   /** 같은 편끼리 떨어지는 간격. */
   readonly spacing: number;
+  /** 적끼리 떨어지는 간격. 보스처럼 큰 적은 그림이 넓어 spacing으로는 화면에서 포개진다. 없으면 spacing. */
+  readonly enemySpacing?: number;
   /** 줄을 비스듬히 세우는 정도. 서로 겹쳐 보이지 않게 한 사람씩 어긋나게 선다. */
   readonly stagger: number;
 }
@@ -87,7 +89,8 @@ function line(
   frame: FormationFrame,
 ): Vec2[] {
   return Array.from({ length: count }, (_, i) => {
-    const along = (i - (count - 1) / 2) * shape.spacing;
+    const spacing = side > 0 ? (shape.enemySpacing ?? shape.spacing) : shape.spacing;
+    const along = (i - (count - 1) / 2) * spacing;
     // 가운데 사람이 가장 앞에 서도록, 줄의 끝으로 갈수록 뒤로 물러난다.
     const away = side * (shape.reach + Math.abs(i - (count - 1) / 2) * shape.stagger);
     return {
@@ -197,4 +200,56 @@ export function findClearFormation(
     }
   }
   return best ?? arrange(origin, partyCount, enemyCount, shape, preferred);
+}
+
+/** 이미 서 있는 사람 한 명: 자리, 발밑 반지름, 키. */
+export interface Occupant {
+  readonly position: Readonly<Vec2>;
+  readonly radius: number;
+  readonly height: number;
+}
+
+/** 사람끼리 몸 둘레 사이에 남길 틈. 그림이 발밑 원보다 넓어서, 딱 붙으면 화면에서는 몸이 겹쳐 보인다. */
+export const PERSON_GAP = 0.6;
+
+/** 그림의 반너비를 키에 견준 값. 발밑 반지름보다 그림(팔, 무기, 옷자락)이 넓다. */
+const SPRITE_HALF_WIDTH = 0.35;
+
+/** 대형에서 이웃한 그림 사이에 남기는 화면 가로 틈. */
+const LINE_GAP = 0.3;
+
+/** 화면에서 그림이 차지하는 반너비(땅 단위). */
+export function halfWidthOf(body: { readonly radius: number; readonly height: number }): number {
+  return Math.max(body.radius, body.height * SPRITE_HALF_WIDTH);
+}
+
+/**
+ * 대각선 대형에서 이웃한 두 사람이 화면에서 포개지지 않는 줄 간격. 대각선으로 늘어서므로 간격의 √½만큼만
+ * 화면 가로로 벌어진다. 그만큼 나눠 두 그림의 반너비 합(과 작은 틈)이 화면 가로에 들어가게 한다.
+ */
+export function diagonalSpacingFor(
+  bodies: readonly { readonly radius: number; readonly height: number }[],
+): number {
+  let widest = 0;
+  for (let i = 1; i < bodies.length; i++) {
+    widest = Math.max(widest, halfWidthOf(bodies[i - 1]!) + halfWidthOf(bodies[i]!) + LINE_GAP);
+  }
+  return widest / Math.SQRT1_2;
+}
+
+/**
+ * 두 사람의 그림이 화면에서 겹치는지. 화면 가로로 충분히 떨어졌거나, 뒤에 선 사람의 발이 앞사람 머리보다
+ * 화면에서 위에 있으면 겹치지 않는다. 땅 위 거리만 보면 카메라 쪽으로 줄지어 선 두 사람이 화면에서는 포개진다.
+ */
+export function overlapsOnScreen(a: Occupant, b: Occupant, view: ViewAngle, gap = PERSON_GAP): boolean {
+  const right = screenRight(view.azimuth);
+  const up = screenUp(view.azimuth);
+  const dx = b.position.x - a.position.x;
+  const dz = b.position.z - a.position.z;
+  if (Math.abs(dx * right.x + dz * right.z) >= halfWidthOf(a) + halfWidthOf(b) + gap) return false;
+  const lift = Math.sin(view.elevation);
+  const tall = Math.cos(view.elevation);
+  const footA = (a.position.x * up.x + a.position.z * up.z) * lift;
+  const footB = (b.position.x * up.x + b.position.z * up.z) * lift;
+  return footA < footB + b.height * tall + gap && footB < footA + a.height * tall + gap;
 }

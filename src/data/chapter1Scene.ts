@@ -109,7 +109,7 @@ export const SENTINELS: readonly ActorSpec<FigureClip>[] = [
     id: 'e1',
     sheet: RIFT_ECHO,
     body: { speed: 4.8, radius: 0.45, height: RIFT_ECHO.height },
-    start: { x: 9.9, z: -3.1 },
+    start: { x: 10.8, z: -2.0 },
     reach: 'close',
   },
 ];
@@ -123,16 +123,26 @@ export const CORE_GUARDS: readonly ActorSpec<FigureClip>[] = [
     id: 'e0',
     sheet: BELLKEEPER,
     body: { speed: 3.6, radius: 0.85, height: BELLKEEPER.height },
-    start: { x: 11.0, z: -2.6 },
+    start: { x: 5.35, z: -0.55 },
     reach: 'close',
   },
   {
     id: 'e1',
     sheet: BLOOD_WARDEN,
     body: { speed: 4.6, radius: 0.5, height: BLOOD_WARDEN.height },
-    start: { x: 9.2, z: -0.6 },
+    start: { x: 7.55, z: 1.65 },
     reach: 'close',
   },
+];
+
+/**
+ * 핵심부에 들어설 때 일행이 서는 자리(주인공, 볼프, 에다 순서). 문 근처 어디서 E를 눌러도 문지기가 일행 위에
+ * 나타나지 않도록, 문지기 앞(카메라 쪽)에 화면 가로로 한 줄로 세운다. 화면에서 서로와 문지기에 겹치지 않는지는 검사가 본다.
+ */
+export const CORE_PARTY_SPOTS: readonly Vec2[] = [
+  { x: 4.35, z: 2.65 },
+  { x: 2.65, z: 0.95 },
+  { x: 1.0, z: -0.7 },
 ];
 
 /** 동력로 앞에서 핵심부로 들어가는 자리. 첫 승리 뒤에만 열리고, 다가가서 E를 누르면 들어간다. */

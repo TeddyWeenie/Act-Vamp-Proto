@@ -5,8 +5,13 @@ import type { BattleEvent } from '../../battle/events';
 import type { EncounterSpec } from '../../data/encounters';
 import type { Campaign, CampaignState } from '../../story/Campaign';
 import type { ClearanceMap, ScreenProjector, SightMap } from '../capabilities';
-import { findClearFormation, type FormationPlan, type FormationShape } from '../logic/formation';
-import type { Vec2 } from '../logic/view';
+import {
+  diagonalSpacingFor,
+  findClearFormation,
+  type FormationPlan,
+  type FormationShape,
+} from '../logic/formation';
+import { screenUp, type Vec2 } from '../logic/view';
 import type { StoryScene } from '../story/scene';
 import type { BattleOrders, BattleScreen, FloatKind, Standing } from '../story/screens';
 import type { Arena } from './Arena';
@@ -39,8 +44,12 @@ export interface BattleSetup {
   readonly opening: string;
 }
 
-/** 대형의 자리가 비었는지 볼 때 쓰는 발밑 반지름. 몸 너비보다 넉넉하게 잡아 벽이나 소품에 붙어 서지 않게 한다. */
-const CLEARANCE = 1.0;
+/** 대형의 자리가 비었는지 볼 때 쓰는 발밑 반지름. 몸 너비보다 넉넉하게 잡아 벽이나 소품에 붙어 서지 않게 한다.
+ * 그림은 발밑보다 위로 길어서, 뒤에 있는 울타리·통과 1.0만 떨어져도 화면에서는 몸이 걸쳐 보인다. */
+const CLEARANCE = 1.4;
+/** 몸 뒤(화면 위쪽)로 비어 있어야 하는 거리와 그 자리의 반지름. 머리 높이쯤까지 그림이 덮는 땅이다. */
+const BEHIND_REACH = 1.4;
+const BEHIND_RADIUS = 0.9;
 /** 대형을 세울 자리를 찾는 거리. 만난 자리에서 이보다 멀리 가지 않는다. */
 const SEARCH_RADIUS = 12;
 /** 자리로 걸어가는 데 주는 시간(초). 넘기면 자리로 바로 옮긴다. */
@@ -104,12 +113,25 @@ export class BattleScene implements StoryScene, BattleOrders {
 
     // 대형 자리가 가리는지는 가장 큰 사람(보스)의 키로 본다.
     const tallest = Math.max(...[...this.actors.values()].map((actor) => actor.height));
+    // 대각선 대형에서는 큰 적(보스)끼리 화면에서 포개지지 않게 적 줄 간격을 그림 너비에 맞춰 넓힌다.
+    // 그림은 발밑에서 화면 위(카메라 반대쪽)로 길게 서므로, 바로 뒤의 울타리·통도 몸을 가로질러 보인다. 뒤쪽도 비었는지 본다.
+    const behind = screenUp(this.setup.azimuth ?? 0);
+    const foeBodies = this.foes.map((actor) => ({ radius: actor.halfWidth, height: actor.height }));
+    const lined: FormationShape =
+      shape.axis === 'diagonal'
+        ? { ...shape, enemySpacing: Math.max(shape.spacing, diagonalSpacingFor(foeBodies)) }
+        : shape;
     this.plan = findClearFormation(
       this.meetingPoint(),
       this.allies.length,
       this.foes.length,
-      (point) => ground.isClear(point, CLEARANCE),
-      shape,
+      (point) =>
+        ground.isClear(point, CLEARANCE) &&
+        ground.isClear(
+          { x: point.x + behind.x * BEHIND_REACH, z: point.z + behind.z * BEHIND_REACH },
+          BEHIND_RADIUS,
+        ),
+      lined,
       SEARCH_RADIUS,
       (point) => sight.isInSight(point, tallest),
       this.setup.azimuth ?? 0,

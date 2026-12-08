@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FORMATION,
   ISO_FORMATION,
+  diagonalSpacingFor,
   findClearFormation,
+  overlapsOnScreen,
   layoutFormation,
   screenDiagonals,
 } from '../src/game/logic/formation';
@@ -172,5 +174,40 @@ describe('전투 대형', () => {
       );
       expect(nameOf(plan.partyFacing)).toBe('BL');
     });
+  });
+});
+
+describe('overlapsOnScreen: 화면에서 그림이 겹치는지', () => {
+  const view = { azimuth: 0, elevation: (50 * Math.PI) / 180 };
+  const front = { position: { x: 0, z: 0 }, radius: 0.45, height: 2.4 };
+  it('카메라 쪽으로 줄지어 서면 땅에서 떨어져 있어도 화면에서 포개진다', () => {
+    expect(overlapsOnScreen({ position: { x: 0, z: -2 }, radius: 0.85, height: 4 }, front, view)).toBe(true);
+  });
+  it('화면 가로로 넉넉히 떨어지면 겹치지 않는다', () => {
+    expect(overlapsOnScreen({ position: { x: 3.5, z: -2 }, radius: 0.85, height: 4 }, front, view)).toBe(
+      false,
+    );
+  });
+  it('뒤 사람 발이 앞사람 머리보다 충분히 위에 있으면 겹치지 않는다', () => {
+    expect(overlapsOnScreen({ position: { x: 0, z: -4 }, radius: 0.85, height: 4 }, front, view)).toBe(false);
+  });
+});
+
+describe('diagonalSpacingFor: 큰 적끼리 화면에서 포개지지 않는 간격', () => {
+  it('종지기(키 3.9)와 파수기(키 3)는 기본 간격 2.1보다 넓게 선다', () => {
+    const spacing = diagonalSpacingFor([
+      { radius: 0.85, height: 3.9 },
+      { radius: 0.5, height: 3 },
+    ]);
+    expect(spacing).toBeGreaterThan(DEFAULT_FORMATION.spacing);
+    // 대각선이라 화면 가로로는 √½만 벌어진다: 두 반너비 합보다 넓어야 한다.
+    expect(spacing * Math.SQRT1_2).toBeGreaterThan(0.35 * 3.9 + 0.35 * 3);
+  });
+  it('enemySpacing은 적 줄에만 쓰고 아군 줄은 spacing을 따른다', () => {
+    const plan = layoutFormation({ x: 0, z: 0 }, 2, 2, { ...ISO_FORMATION, stagger: 0, enemySpacing: 4 });
+    const gap = (a: { x: number; z: number }, b: { x: number; z: number }) =>
+      Math.hypot(a.x - b.x, a.z - b.z);
+    expect(gap(plan.enemies[0]!, plan.enemies[1]!)).toBeCloseTo(4);
+    expect(gap(plan.party[0]!, plan.party[1]!)).toBeCloseTo(ISO_FORMATION.spacing);
   });
 });
