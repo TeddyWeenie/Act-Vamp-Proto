@@ -1,0 +1,1 @@
+[{"name": "전투 대기", "ms": 80, "hit": false, "shout": false}, {"name": "웅크림", "ms": 140, "hit": false, "shout": false}, {"name": "박차기", "ms": 70, "hit": false, "shout": true}, {"name": "뻗기", "ms": 60, "hit": false, "shout": true}, {"name": "날기", "ms": 100, "hit": false, "shout": true}]

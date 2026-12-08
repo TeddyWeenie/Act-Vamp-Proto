@@ -429,6 +429,78 @@ def slash_action():
             p.keyframe_insert("rotation_quaternion", frame=i); p.keyframe_insert("location", frame=i)
     return dst
 
+# ---- combat dash: stepped key poses, in place (no Tripo clip). Same body numbers as lucien3d/blender/render_attack.py DASH_KEYS:
+# combat idle (= slash key 1) -> crouch -> rear (right) foot pushes off -> stretched low flight, held in game until contact;
+# landing = slash key 1. Volf's front foot is the LEFT one. Body values are deltas on the ready stance like SLASH_KEYS.
+# (name, ms, grip offset from the shoulder midpoint or None = ready grip, blade direction or None, left hand (dir, reach) or None = on the grip,
+#  yaw, lean, pitch (whole-body tilt about the hip, deg), hip drop, front(L) foot (forward, lift), rear(R) foot (forward, lift), shout)
+DASH_KEYS = [
+    ("전투 대기", 80,  None,                 None,                 None,                          0,  0,  0,  0.000, (0.00, 0.00), (0.00, 0.00), False),
+    ("웅크림", 140,    (0.02, 0.20, -0.16),  (0.35, 0.50, -0.79),  None,                          -8, 16,  8,  0.150, (0.02, 0.00), (-0.04, 0.00), False),
+    ("박차기", 70,     (0.06, 0.24, -0.22),  (0.72, 0.32, -0.62),  ((-0.80, -0.35, -0.25), 0.95), -4,  8, 24,  0.060, (0.10, 0.07), (-0.12, 0.00), True),
+    ("뻗기", 60,       (0.12, 0.25, -0.22),  (0.85, 0.25, -0.46),  ((-0.92, -0.30, -0.10), 1.00),  0,  6, 34, -0.040, (0.12, 0.12), (-0.22, 0.06), True),
+    ("날기", 100,      (0.14, 0.25, -0.20),  (0.88, 0.22, -0.42),  ((-0.92, -0.32, 0.00), 1.00),   0,  4, 38, -0.060, (0.08, 0.16), (-0.20, 0.12), True),
+]
+DASH_SHOUT = tuple(i for i, k in enumerate(DASH_KEYS) if k[-1])
+SHOUT_FRAMES["dash"] = DASH_SHOUT
+DASH_MIN_TIP_Z = float(os.environ.get("VOLF_DASH_TIP_Z", "0.03"))   # dragged blade tip stays above the ground
+air_log = []
+
+def dash_action():
+    pb = arm.pose.bones
+    arm.animation_data.action = bpy.data.actions["chop"]
+    sc.frame_set(COMBAT_FRAME); fix_chop_pose()
+    base = {b.name: (b.rotation_quaternion.copy(), b.location.copy()) for b in pb}
+    feet = {s: pb[f"{s}_Foot"].matrix.copy() for s in ("L", "R")}
+    blade_len = max((sword.matrix_world.inverted() @ (o.matrix_world @ v.co)).z for o in sword.children_recursive
+                    if o.type == "MESH" for v in o.data.vertices) * SWORD_SCALE   # grip -> tip
+    dst = bpy.data.actions.new("dash")
+    out = {}
+    for i, (_, _, gofs, axv, lhand, yaw, lean, pitch, drop, front, rear, _) in enumerate(DASH_KEYS):
+        for name, (q, l) in base.items():
+            pb[name].rotation_quaternion = q; pb[name].location = l
+        bpy.context.view_layer.update()
+        hp = pb["Hip"]
+        if drop:
+            m = hp.matrix.copy(); m.translation.z -= drop; hp.matrix = m; bpy.context.view_layer.update()
+        if pitch: rot_about(hp, hp.head.copy(), Quaternion(Vector((0, 1, 0)), -math.radians(pitch)))
+        sp = pb["Spine01"]
+        if yaw or lean:
+            rot_about(sp, sp.head.copy(), Quaternion(Vector((0, 0, 1)), math.radians(yaw)) @ Quaternion(Vector((0, 1, 0)), -math.radians(lean)))
+        for side, (fwd, lift) in (("L", front), ("R", rear)):
+            fm = feet[side].copy(); fm.translation.x -= fwd; fm.translation.z += lift   # forward is -X
+            set_leg(pb[f"{side}_Thigh"], pb[f"{side}_Calf"], pb[f"{side}_Foot"], fm.translation.copy())
+            if lift <= 0: pb[f"{side}_Foot"].matrix = fm   # planted foot flat, lifted foot keeps the leg's angle
+            bpy.context.view_layer.update()
+        if gofs is None:
+            sm = grip_hands(tilt=COMBAT_TILT)
+        else:
+            S = (pb["L_Upperarm"].head + pb["R_Upperarm"].head) / 2
+            ax = Vector(axv).normalized(); G = S + Vector(gofs)
+            tip = G + ax * blade_len
+            if tip.z < DASH_MIN_TIP_Z:   # raise the blade just enough that the tip clears the ground
+                h = Vector((ax.x, ax.y, 0)).normalized(); z = max(-0.99, (DASH_MIN_TIP_Z - G.z) / blade_len)
+                ax = (h * math.sqrt(1 - z * z) + Vector((0, 0, z))).normalized()
+            set_leg(pb["R_Upperarm"], pb["R_Forearm"], pb["R_Hand"], G + ax * HAND_GAP)
+            G = pb["R_Hand"].head - ax * HAND_GAP
+            if lhand is None:   # both hands on the grip
+                set_leg(pb["L_Upperarm"], pb["L_Forearm"], pb["L_Hand"], G - ax * HAND_GAP)
+            else:               # one-handed drag, free left arm thrown forward
+                d, reach = lhand
+                Ls = pb["L_Upperarm"].head.copy()
+                ll = (pb["L_Forearm"].head - Ls).length + (pb["L_Hand"].head - pb["L_Forearm"].head).length
+                set_leg(pb["L_Upperarm"], pb["L_Forearm"], pb["L_Hand"], Ls + Vector(d).normalized() * ll * reach)
+            x = Vector((0, 1, 0)).cross(ax).normalized(); y = ax.cross(x)
+            sm = Matrix((x, y, ax)).transposed().to_4x4(); sm.translation = G
+        sword_mats[("dash", i)] = sm
+        out[i] = {b.name: (b.rotation_quaternion.copy(), b.location.copy()) for b in pb}
+    arm.animation_data.action = dst
+    for i, vals in out.items():
+        for name, (q, l) in vals.items():
+            p = pb[name]; p.rotation_quaternion = q; p.location = l
+            p.keyframe_insert("rotation_quaternion", frame=i); p.keyframe_insert("location", frame=i)
+    return dst
+
 # ---- basic motions, same method as lucien3d/blender/render_walk.py: a Tripo clip sampled over one cycle,
 # Hip x/y pinned over its rest position (in place, height bob kept), optional loop fix (VOLF_LOOPFIX=1 bends the
 # idle cycle end onto its start). "dash" = the run clip with the greatsword held in the ready grip (as combat/slash key 1).
@@ -490,6 +562,12 @@ for action_name, n, start, end in JOBS:
         act = clip_baked(action_name, bpy.data.actions[CLIP_SRC[action_name]], start, end, n, action_name in HELD,
                          os.environ.get("VOLF_LOOPFIX") == "1" and action_name == "idle")
         f0, f1 = 0, n; frames = list(range(n))
+    elif action_name == "dash":
+        act = dash_action(); n = len(DASH_KEYS); f0, f1 = 0, n
+        frames = list(range(n))
+        import json   # key table for keysheet.py / the game (name, ms, shout)
+        json.dump([dict(name=k[0], ms=k[1], hit=False, shout=k[-1]) for k in DASH_KEYS],
+                  open(os.path.join(OUT, "keys.json"), "w", encoding="utf-8"), ensure_ascii=False)
     elif action_name == "slash":
         act = slash_action(); n = len(SLASH_KEYS); f0, f1 = 0, n
         frames = list(range(n))
@@ -510,7 +588,7 @@ for action_name, n, start, end in JOBS:
         sc.frame_set(int(f), subframe=f - int(f))
         return arm.pose.bones["Hip"].head.copy()
     h0, h1 = hip_at(f0), hip_at(f1)
-    if action_name in ("combat", "slash") or action_name in CLIP_SRC: h1 = h0  # in place, no root motion
+    if action_name in ("combat", "slash", "dash") or action_name in CLIP_SRC: h1 = h0  # in place, no root motion
     for dname, yaw in DIRS.items():
         pivot.rotation_euler = (0, 0, math.radians(yaw))
         for i, f in enumerate(frames):
@@ -572,7 +650,12 @@ for action_name, n, start, end in JOBS:
                         c = world_to_camera_view(sc, cam, w)
                         px.append(f"{tag}=({c.x*RES:.1f},{(1-c.y)*RES:.1f},d{c.z:.3f})")
             foot_log.append(f"{action_name} {dname} {i} " + " ".join(px))
+            if action_name == "dash" and dname == next(iter(DIRS)):   # lowest body point above the ground (world z)
+                dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg); me = ev.to_mesh()
+                low = min((body.matrix_world @ v.co).z for v in me.vertices); ev.to_mesh_clear()
+                air_log.append(f"dash {i} {DASH_KEYS[i][0]} lowest_point_z={low:.4f}"); print("AIR", air_log[-1])
 open(os.path.join(OUT, "feet.txt"), "w").write("\n".join(foot_log))
+if air_log: open(os.path.join(OUT, "air.txt"), "w", encoding="utf-8").write("\n".join(air_log) + "\n")
 if OVERLAP: open(os.path.join(OUT, "overlap.txt"), "w").write("\n".join(overlap_log) + "\n")
 print("RENDER_OK")
 

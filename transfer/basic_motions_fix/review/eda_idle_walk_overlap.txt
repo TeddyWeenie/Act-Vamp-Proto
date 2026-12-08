@@ -1,0 +1,16 @@
+idle 0 body_pairs=0 body_min_dist=0.0379 leg_pairs=0 leg_min_dist=0.0379
+idle 1 body_pairs=0 body_min_dist=0.0379 leg_pairs=0 leg_min_dist=0.0379
+idle 2 body_pairs=0 body_min_dist=0.0377 leg_pairs=0 leg_min_dist=0.0377
+idle 3 body_pairs=0 body_min_dist=0.0378 leg_pairs=0 leg_min_dist=0.0378
+idle 4 body_pairs=0 body_min_dist=0.0374 leg_pairs=0 leg_min_dist=0.0374
+idle 5 body_pairs=0 body_min_dist=0.0371 leg_pairs=0 leg_min_dist=0.0371
+idle 6 body_pairs=0 body_min_dist=0.0369 leg_pairs=0 leg_min_dist=0.0369
+idle 7 body_pairs=0 body_min_dist=0.0371 leg_pairs=0 leg_min_dist=0.0371
+walk 0 body_pairs=0 body_min_dist=0.0347 leg_pairs=0 leg_min_dist=0.0347
+walk 1 body_pairs=0 body_min_dist=0.0383 leg_pairs=0 leg_min_dist=0.0383
+walk 2 body_pairs=0 body_min_dist=0.0433 leg_pairs=0 leg_min_dist=0.0433
+walk 3 body_pairs=0 body_min_dist=0.0441 leg_pairs=0 leg_min_dist=0.0459
+walk 4 body_pairs=0 body_min_dist=0.0437 leg_pairs=0 leg_min_dist=0.0666
+walk 5 body_pairs=0 body_min_dist=0.0461 leg_pairs=0 leg_min_dist=0.0752
+walk 6 body_pairs=0 body_min_dist=0.0475 leg_pairs=0 leg_min_dist=0.0806
+walk 7 body_pairs=0 body_min_dist=0.0454 leg_pairs=0 leg_min_dist=0.0654

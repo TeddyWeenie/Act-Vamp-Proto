@@ -35,25 +35,28 @@ def _world_mesh(dg, obj, faces=None, with_idx=False):
 
 def check(dg, a_obj, a_faces, b_objs, b_faces=None, detail=None):
     """returns (crossing triangle pairs, a-faces involved, smallest a-vertex -> b-surface distance).
-    detail: optional dict filled with {b object name: pairs}."""
+    b_objs are merged into one tree. detail: optional dict filled with {b object name: pairs, "_faces": a-face indices}."""
     fa = set(a_faces) if a_faces is not None else None
     va, pa, pa_idx = _world_mesh(dg, a_obj, fa, True)
     used = sorted({i for p in pa for i in p})
     ta = BVHTree.FromPolygons(va, pa)
-    pairs = 0; hit_faces = set(); dmin = 1e9
+    vb, pb_, owner = [], [], []
     for ob in b_objs:
         if ob.type != "MESH": continue
-        vb, pbs = _world_mesh(dg, ob, set(b_faces) if b_faces is not None else None)[:2]
-        if not pbs: continue
-        tb = BVHTree.FromPolygons(vb, pbs)
-        ov = ta.overlap(tb)
-        pairs += len(ov); hit_faces |= {pa_idx[a] for a, _ in ov}
-        if detail is not None and ov: detail[ob.name] = len(ov)
-        for i in used:
-            hit = tb.find_nearest(va[i])
-            if hit[0] is not None: dmin = min(dmin, hit[3])
-    if detail is not None: detail["_faces"] = hit_faces
-    return pairs, len(hit_faces), dmin
+        v, p = _world_mesh(dg, ob, set(b_faces) if b_faces is not None else None)[:2]
+        o = len(vb); vb += v; pb_ += [tuple(i + o for i in q) for q in p]; owner += [ob.name] * len(p)
+    if not pb_: return 0, 0, 1e9
+    tb = BVHTree.FromPolygons(vb, pb_)
+    ov = ta.overlap(tb)
+    hit_faces = {pa_idx[x] for x, _ in ov}
+    if detail is not None:
+        for _, y in ov: detail[owner[y]] = detail.get(owner[y], 0) + 1
+        detail["_faces"] = hit_faces
+    dmin = 1e9
+    for i in used:
+        h = tb.find_nearest(va[i])
+        if h[0] is not None and h[3] < dmin: dmin = h[3]
+    return len(ov), len(hit_faces), dmin
 
 
 def arm_tube(arm_obj, r_upper=0.075):

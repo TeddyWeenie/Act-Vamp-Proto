@@ -1,0 +1,10 @@
+lucien dash 0 전투 대기 lowest_point_z=-0.0060
+lucien dash 1 웅크림 lowest_point_z=-0.0311
+lucien dash 2 박차기 lowest_point_z=-0.0060
+lucien dash 3 뻗기 lowest_point_z=0.0588
+lucien dash 4 날기 lowest_point_z=0.0840
+volf dash 0 전투 대기 lowest_point_z=-0.0130
+volf dash 1 웅크림 lowest_point_z=-0.0130
+volf dash 2 박차기 lowest_point_z=0.0127
+volf dash 3 뻗기 lowest_point_z=0.0910
+volf dash 4 날기 lowest_point_z=0.1273
