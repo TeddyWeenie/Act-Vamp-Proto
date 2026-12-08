@@ -1,0 +1,8 @@
+walk 0 body_pairs=0 body_min_dist=0.0487 leg_pairs=0 leg_min_dist=0.0487
+walk 1 body_pairs=0 body_min_dist=0.0619 leg_pairs=0 leg_min_dist=0.0655
+walk 2 body_pairs=0 body_min_dist=0.0608 leg_pairs=0 leg_min_dist=0.0698
+walk 3 body_pairs=0 body_min_dist=0.0479 leg_pairs=0 leg_min_dist=0.0479
+walk 4 body_pairs=0 body_min_dist=0.0118 leg_pairs=0 leg_min_dist=0.0118
+walk 5 body_pairs=0 body_min_dist=0.0265 leg_pairs=0 leg_min_dist=0.0265
+walk 6 body_pairs=0 body_min_dist=0.0215 leg_pairs=0 leg_min_dist=0.0215
+walk 7 body_pairs=0 body_min_dist=0.0075 leg_pairs=0 leg_min_dist=0.0075

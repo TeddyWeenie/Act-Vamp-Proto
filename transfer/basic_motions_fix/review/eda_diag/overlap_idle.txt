@@ -1,0 +1,8 @@
+idle 0 body_pairs=0 body_min_dist=0.0564 leg_pairs=0 leg_min_dist=0.0564
+idle 1 body_pairs=0 body_min_dist=0.0546 leg_pairs=0 leg_min_dist=0.0546
+idle 2 body_pairs=0 body_min_dist=0.0542 leg_pairs=0 leg_min_dist=0.0542
+idle 3 body_pairs=0 body_min_dist=0.0543 leg_pairs=0 leg_min_dist=0.0543
+idle 4 body_pairs=0 body_min_dist=0.0540 leg_pairs=0 leg_min_dist=0.0540
+idle 5 body_pairs=0 body_min_dist=0.0546 leg_pairs=0 leg_min_dist=0.0546
+idle 6 body_pairs=0 body_min_dist=0.0551 leg_pairs=0 leg_min_dist=0.0551
+idle 7 body_pairs=0 body_min_dist=0.0556 leg_pairs=0 leg_min_dist=0.0556

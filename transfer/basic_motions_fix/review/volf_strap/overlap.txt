@@ -1,0 +1,16 @@
+idle 0 pairs=0 arm_faces=0 min_dist=0.0118 {} {} | back_gap=0.0000 back_pairs=331 | stride=-0.004 swing=+0.1 tilt=-2.0 | gaps=-0.054,-0.044,-0.030,0.003,0.007,0.006,0.022,0.050,0.053
+idle 1 pairs=0 arm_faces=0 min_dist=0.0120 {} {} | back_gap=0.0000 back_pairs=322 | stride=-0.003 swing=+0.1 tilt=-2.0 | gaps=-0.054,-0.044,-0.030,0.003,0.006,0.006,0.024,0.052,0.052
+idle 2 pairs=0 arm_faces=0 min_dist=0.0117 {} {} | back_gap=0.0001 back_pairs=328 | stride=-0.003 swing=+0.1 tilt=-2.0 | gaps=-0.054,-0.044,-0.030,0.003,0.005,0.005,0.022,0.050,0.052
+idle 3 pairs=0 arm_faces=0 min_dist=0.0109 {} {} | back_gap=0.0000 back_pairs=335 | stride=-0.003 swing=+0.1 tilt=-2.0 | gaps=-0.053,-0.043,-0.030,0.003,0.004,0.004,0.021,0.051,0.052
+idle 4 pairs=0 arm_faces=0 min_dist=0.0104 {} {} | back_gap=0.0000 back_pairs=336 | stride=-0.004 swing=+0.1 tilt=-2.0 | gaps=-0.053,-0.043,-0.030,0.004,0.004,0.003,0.020,0.050,0.052
+idle 5 pairs=0 arm_faces=0 min_dist=0.0097 {} {} | back_gap=0.0000 back_pairs=335 | stride=-0.004 swing=+0.1 tilt=-2.0 | gaps=-0.053,-0.043,-0.030,0.004,0.003,0.002,0.020,0.050,0.052
+idle 6 pairs=0 arm_faces=0 min_dist=0.0107 {} {} | back_gap=0.0000 back_pairs=338 | stride=-0.004 swing=+0.1 tilt=-2.0 | gaps=-0.053,-0.043,-0.030,0.003,0.004,0.003,0.020,0.050,0.052
+idle 7 pairs=0 arm_faces=0 min_dist=0.0116 {} {} | back_gap=0.0000 back_pairs=338 | stride=-0.004 swing=+0.1 tilt=-2.0 | gaps=-0.053,-0.043,-0.030,0.003,0.006,0.004,0.020,0.049,0.052
+walk 0 pairs=0 arm_faces=0 min_dist=0.0154 {} {} | back_gap=0.0000 back_pairs=143 | stride=-0.011 swing=+0.3 tilt=-2.0 | gaps=-0.063,-0.045,-0.034,0.006,0.027,0.028,0.046,0.032,0.067
+walk 1 pairs=0 arm_faces=0 min_dist=0.0050 {} {} | back_gap=0.0004 back_pairs=157 | stride=+0.130 swing=-3.3 tilt=-2.0 | gaps=-0.061,-0.045,-0.036,-0.001,0.025,0.030,0.037,0.039,0.059
+walk 2 pairs=0 arm_faces=0 min_dist=0.0015 {} {} | back_gap=0.0002 back_pairs=181 | stride=+0.201 swing=-5.0 tilt=-2.0 | gaps=-0.060,-0.046,-0.037,-0.004,0.026,0.017,0.021,0.039,0.065
+walk 3 pairs=0 arm_faces=0 min_dist=0.0060 {} {} | back_gap=0.0001 back_pairs=193 | stride=+0.161 swing=-4.0 tilt=-2.0 | gaps=-0.062,-0.047,-0.036,-0.002,0.024,0.024,0.020,0.016,0.057
+walk 4 pairs=0 arm_faces=0 min_dist=0.0189 {} {} | back_gap=0.0000 back_pairs=194 | stride=+0.048 swing=-1.2 tilt=-2.0 | gaps=-0.063,-0.048,-0.035,0.003,0.025,0.026,0.022,0.024,0.068
+walk 5 pairs=0 arm_faces=0 min_dist=0.0233 {} {} | back_gap=0.0000 back_pairs=199 | stride=-0.106 swing=+2.7 tilt=-2.0 | gaps=-0.062,-0.047,-0.032,0.010,0.029,0.031,0.037,0.051,0.094
+walk 6 pairs=0 arm_faces=0 min_dist=0.0206 {} {} | back_gap=0.0000 back_pairs=156 | stride=-0.185 swing=+4.6 tilt=-2.0 | gaps=-0.061,-0.046,-0.030,0.014,0.031,0.031,0.047,0.068,0.073
+walk 7 pairs=0 arm_faces=0 min_dist=0.0294 {} {} | back_gap=0.0001 back_pairs=162 | stride=-0.144 swing=+3.6 tilt=-2.0 | gaps=-0.061,-0.045,-0.030,0.012,0.029,0.031,0.047,0.062,0.085

@@ -10,28 +10,39 @@
 | strips/eda/walk-*, idle-* | 8 | 83 (12fps) |
 | strips/lucien/dash-*, strips/wolf/dash-* | 5 | 칸마다 다름 (아래 3) |
 
-## 1) 볼프 걷기·대기: 팔이 등의 대검을 뚫음
-- 원인: 등 대검(칼집 포함)이 등뼈에서 0.11 떨어져 몸 안에 묻혀 있었음(대검-몸통 교차 삼각형 150~650쌍).
-  그래서 대기·걷기에서 오른팔 윗부분, 걷기 6~8칸에서 왼손이 칼날·칼집을 지나감.
-- 고침: 대검 자리만 0.11 → 0.165 등 바깥으로 (VOLF_BACK_OFF="(0.165, 0.04, -0.03)"). 각도·크기·팔 동작은 그대로.
-- 확인(3D 메시 교차, tools/meshcheck.py): review/volf_idle_walk_overlap.txt
-  - pairs = 팔(소매·팔뚝·손·손가락) 삼각형과 칼날·칼집 삼각형의 교차 쌍: 고치기 전 프레임당 2~333 → 고친 뒤 16프레임 모두 0
-  - min_dist = 팔과 대검 가장 가까운 거리 0.015~0.065 (몸 키 1.0 기준), back_gap = 대검과 등 거리 0~0.017 (등에 붙어 있음)
-- 확인 그림: review/volf_walk_ba_sheet.png·volf_idle_ba_sheet.png (방향마다 위 전 / 아래 후), *_ba_real.gif (실제 속도, 위 전 아래 후),
-  *_after_sheet.png·*_after_real.gif·*_after_slow3x.gif
-- 전투 대기·베기·대쉬 때 등의 빈 칼집은 지적 범위가 아니어서 0.11 그대로.
+## 1) 볼프 걷기·대기: 팔이 등의 대검을 뚫음 (2차 수정, 대검을 다시 등에 붙임)
+- 1차 수정(대검을 0.165로 등에서 띄움)은 대검이 등에서 떨어져 보여 되돌림. 이번 띠가 1차 띠를 대체함.
+- 원인: 대검이 몸에 고정된 채(골반 기준 한 자리) 상체·팔만 움직여서, 팔이 뒤로 갈 때 칼집 자리를 지나감.
+- 고침(tools/render_keys_volf.py, tools/run_volf_strap.sh, 대기·걷기 4방향 모든 칸 같은 설정):
+  - 대검은 원래처럼 등뼈에서 0.11 (VOLF_BACK_OFF="(0.11, -0.02, -0.01)": 옆으로 0.02·위로 0.02만 옮김)
+  - 대검을 가슴뼈(Spine02)에 매어 상체가 돌고 기울 때 같이 움직임 (VOLF_BACK_BONE=Spine02)
+  - 걸음에 맞춰 어깨 끈 자리(칼집 입구)를 축으로 흔듦: 오른팔이 뒤로 가는 걸음에 칼집 아래쪽이 팔에서 멀어지는 쪽으로,
+    보폭 1당 -25° (실제 ±5° 정도, VOLF_BACK_SWING=-25). 대기에서는 거의 안 움직임
+  - 칼날 각도를 조금 세움 (VOLF_BACK_DIR (0,-0.65,-0.76) → (0,-0.50,-0.87)), 아래 끝 2° 등 쪽으로 (VOLF_BACK_TILT0=-2)
+  - 팔은 두 팔 윗팔을 바깥으로 7°만 벌림(VOLF_ARM_OUT=7). 팔 흔들림 크기는 그대로
+- 확인(3D 메시 교차, tools/meshcheck.py): review/volf_strap/overlap.txt
+  - pairs = 팔(소매·팔뚝·손·손가락) 삼각형과 칼날·칼집 교차 쌍: 원래 프레임당 2~333 → 이번 16프레임 모두 0
+  - min_dist = 팔과 대검 가장 가까운 거리: 대기 0.010~0.012, 걷기 0.0015~0.029
+  - back_gap = 대검과 몸통 거리 16프레임 모두 0.0000 (등에 닿아 있음)
+  - gaps = 칼집 안쪽 면 9곳(입구→끝)의 등 표면까지 거리(+ 떨어짐, - 털·옷에 눌림):
+    입구 쪽 -0.06~-0.03(어깨 털에 눌림), 가운데 0.00~0.05, 끝 0.05~0.09(엉덩이 아래로 몸이 휘어 들어가는 곳)
+- 확인 그림(원래 / 1차 수정 / 이번 세 줄씩): review/volf_strap/volf_walk_sheet.png·volf_idle_sheet.png,
+  volf_walk_BR_zoom.png (걷기 BR 크게), volf_*_real.gif (실제 속도, 원래·1차·이번 위아래로)
+- 전투 대기·베기·대쉬 때 등의 빈 칼집은 지적 범위가 아니어서 그대로.
 
-## 2) 에다 걷기·대기: 지팡이가 다리를 뚫음
+## 2) 에다 걷기·대기: 지팡이가 다리를 뚫음 (2차 수정, 지팡이를 비스듬히)
 - 원인: 맵 동작도 시전 1칸의 쥐는 법을 오른손에 붙여 써서, Tripo 걷기·대기의 팔 흔들림대로 지팡이가 다리 앞뒤로 휘둘림.
-- 고침(render_attack.py VOLF_HOLD=side, 대기·걷기 같은 설정):
-  - 오른손을 몸 옆 다리 바깥에 둠 (어깨에서 방향 (-0.10, 0.85, -0.50), 팔 길이 95%), 오른팔 흔들림은 Tripo의 25%만 남김
-  - 지팡이는 세워 듦: 축(아래→위) (0.15, 0.10, 1) = 위쪽이 살짝 뒤·바깥 → 아래 끝은 다리 바깥, 수정은 앞쪽 방향에서 얼굴을 가리지 않음
-  - 지팡이 아래 끝은 땅 밑으로 안 내려감(손 안에서 지팡이를 위로 밀어 올림)
-  - 왼팔·다리·몸은 Tripo 동작 그대로
-- 확인: review/eda_idle_walk_overlap.txt (leg = 허벅지·종아리·발 삼각형, body = 오른손·팔뚝 뺀 몸 전체)
-  - 고치기 전: 대기 프레임당 938~1061쌍, 걷기 0~1842쌍 교차 → 고친 뒤 16프레임 모두 0
-  - 지팡이와 다리 최소 거리 0.032~0.081, 몸 전체와 0.035~0.048
-- 확인 그림: review/eda_walk_ba_sheet.png·eda_idle_ba_sheet.png, *_ba_real.gif, *_after_*
+- 1차: 지팡이를 거의 세워 들고 팔 흔들림 25%. 이번(2차, tools/run_eda_diag.sh, 대기·걷기 같은 설정):
+  - 오른손은 몸 옆 다리 바깥 (어깨에서 방향 (-0.10, 0.85, -0.50), 팔 길이 95%) 그대로
+  - 지팡이를 비스듬히: 축(아래→위) (-0.40, 0.20, 0.89) = 위쪽이 앞·바깥, 아래 끝이 뒤로, 세운 것에서 약 27°
+  - 팔 흔들림 25% → 40% (VOLF_HOLD_SWING=0.4), 지팡이 기울기도 손이 도는 만큼의 40%를 따라감 (VOLF_HOLD_FOLLOW=0.4)
+  - 지팡이 아래 끝은 땅 밑으로 안 내려감. 왼팔·다리·몸은 Tripo 동작 그대로
+  - 60%·70% 흔들림, 더 바깥으로 기울인 축도 해 봤으나 걷기 5~8칸에서 뒤로 가는 오른다리와 교차해서 40%로 정함
+- 확인: review/eda_diag/overlap_idle.txt·overlap_walk.txt (leg = 허벅지·종아리·발, body = 오른손·팔뚝 뺀 몸 전체)
+  - 원래 대기 938~1061쌍, 걷기 0~1842쌍 → 이번 16프레임 모두 0
+- 수정(지팡이 머리)은 앞모습(FL·FR)에서 얼굴을 가리지 않음 (FR은 몸 앞 배 높이, FL은 몸 바깥)
+- 확인 그림(원래 / 1차 수직 / 이번 비스듬): review/eda_diag/eda_walk_sheet.png·eda_idle_sheet.png, eda_*_real.gif
+- 1차 수정 그림(review/eda_*_ba_*, *_after_*)은 비교용으로 남겨 둠.
 
 ## 3) 리시엔·볼프 대쉬: 달리기 → 한 번에 날아가듯 돌진하는 키 포즈
 Tripo run 대신 Blender에서 직접 잡은 키 포즈 5장 (제자리, 루트 이동 없음, 몸이 앞으로 기울기만). 두 사람 몸 숫자는 같은 표
@@ -56,9 +67,10 @@ Tripo run 대신 Blender에서 직접 잡은 키 포즈 5장 (제자리, 루트 
 - 리시엔 공격 1칸은 transfer/lucien-back-check 승인 찌르기 띠(approved/strips/thrust-*.webp) 첫 칸을 씀.
 
 ## tools/
-- render_attack.py (리시엔·에다): dash:<thrust> 키 포즈 모드(DASH_KEYS, pitch·lift), VOLF_HOLD=side 맵 지팡이 쥐는 법, VOLF_OVERLAP=1 교차 확인 → overlap.txt, 대쉬 공중 높이 → air.txt
-- render_keys_volf.py (볼프): dash 키 포즈 모드(DASH_KEYS, 기존 run 대쉬는 dashrun), VOLF_OVERLAP=1 팔-대검 교차 → overlap.txt
+- render_attack.py (리시엔·에다, 에다 쪽 최신): VOLF_HOLD_FOLLOW(지팡이 기울기가 손을 따라감), dash:<thrust> 키 포즈 모드(DASH_KEYS, pitch·lift), VOLF_HOLD=side 맵 지팡이 쥐는 법, VOLF_OVERLAP=1 교차 확인 → overlap.txt, 대쉬 공중 높이 → air.txt
+- render_keys_volf.py (볼프): dash 키 포즈 모드(DASH_KEYS, 기존 run 대쉬는 dashrun), VOLF_OVERLAP=1 팔-대검 교차·칼집-등 간격 → overlap.txt,
+  VOLF_BACK_BONE·BACK_SWING·BACK_TILT0·ARM_OUT (등 대검을 가슴뼈에 매고 걸음에 맞춰 흔듦)
 - paste_attack_lucien.py·paste_keys_volf.py: 대쉬 소리지르는 얼굴 칸 추가
 - meshcheck.py: 포즈 적용된 메시끼리 삼각형 교차(BVH)·최소 거리
-- ba_sheet.py: 전/후 시트·GIF, dash_sheet.py: 대쉬 키 포즈 시트·GIF
+- ba_sheet.py: 전/후 시트·GIF, cmp_sheet.py: 여러 판 비교 시트·GIF(+한 방향 확대), dash_sheet.py: 대쉬 키 포즈 시트·GIF
 - run_*.sh: 실행한 명령 그대로

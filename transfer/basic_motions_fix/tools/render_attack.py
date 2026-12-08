@@ -350,7 +350,11 @@ def apply_clip(k):
     if HOLD_ARM:     # VOLF_HOLD=side: right arm mostly in the side-hold pose (VOLF_HOLD_SWING of the clip swing kept)
         for n, q in HOLD_ARM.items(): pb[n].rotation_quaternion = q.slerp(pb[n].rotation_quaternion, HOLD_SWING)
         upd()
-        wm = weapon_matrix(HOLD_AX) if weapon else None
+        ax = Vector(HOLD_AX).normalized()
+        if HOLD_FOLLOW:   # staff lean follows the hand: part of the hand's turn since the hold pose is applied to the axis
+            af = (pb["R_Hand"].matrix.to_3x3() @ HOLD_AX_LOCAL).normalized()
+            ax = (ax * (1 - HOLD_FOLLOW) + af * HOLD_FOLLOW).normalized()
+        wm = weapon_matrix(ax) if weapon else None
         if wm is not None:   # staff foot never below the ground: slide the staff up through the hand
             ax = wm.to_3x3().col[2].normalized()
             low = (wm @ Vector((0, 0, WEAPON_FOOT * WEAPON_LEN))).z
@@ -413,6 +417,8 @@ if MOTION == "clip" and os.environ.get("VOLF_HOLD") == "side":
     bend_arm_plane("R", _S + Vector(eval(os.environ.get("VOLF_HOLD_DIR", "(-0.20, 0.70, -0.68)"))).normalized()
                    * ARM_LEN["R"] * float(os.environ.get("VOLF_HOLD_REACH", "0.9")))
     HOLD_ARM = {n: pb[n].rotation_quaternion.copy() for n in ("R_Upperarm", "R_Forearm", "R_Hand")}
+    HOLD_FOLLOW = float(os.environ.get("VOLF_HOLD_FOLLOW", "0"))   # 0 = staff axis fixed, 1 = turns fully with the hand
+    upd(); HOLD_AX_LOCAL = pb["R_Hand"].matrix.to_3x3().inverted() @ Vector(HOLD_AX).normalized()
     reset_pose()
 # VOLF_OVERLAP=1: per key, triangles of the body crossing the weapon (art/foes_tools/meshcheck.py) -> overlap.txt.
 # The holding hand (right forearm, hand, fingers) is left out; "legs" = thigh/calf/foot/toe faces only.

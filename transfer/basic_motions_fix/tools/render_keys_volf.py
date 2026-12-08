@@ -233,7 +233,34 @@ if MODE == "cel":
 BACK_OFF = eval(os.environ.get("VOLF_BACK_OFF", "(0.11, 0.04, -0.03)"))
 BACK_DIR = eval(os.environ.get("VOLF_BACK_DIR", "(0.0, -0.65, -0.76)"))
 
+# ---- strapped greatsword (map idle/walk): VOLF_BACK_BONE=Spine02 makes the back sword ride on that bone (turns and leans
+# with the chest) at the place back_matrix_fixed() gives in the rest pose; VOLF_BACK_SWING=<deg per unit> swings it about the
+# strap point at its upper end (the sheath mouth by the right shoulder) in the plane of the back, driven by the stride
+# (left foot - right foot, forward/back): the lower end moves away from the hand that swings back. VOLF_BACK_TILT=<deg per unit>
+# likewise lets the lower end come off the back (about the across-the-blade axis). Angles are clamped to VOLF_BACK_MAX deg.
+BACK_BONE = os.environ.get("VOLF_BACK_BONE")
+BACK_SWING = float(os.environ.get("VOLF_BACK_SWING", "0"))
+BACK_TILT = float(os.environ.get("VOLF_BACK_TILT", "0"))
+BACK_MAX = float(os.environ.get("VOLF_BACK_MAX", "12"))
+BACK_TILT0 = float(os.environ.get("VOLF_BACK_TILT0", "0"))   # constant lean of the lower end (deg, + toward the back)
+BACK_REL = None
+back_log = {}
+
 def back_matrix():
+    if BACK_BONE is None or BACK_REL is None: return back_matrix_fixed()
+    pb = arm.pose.bones
+    m = pb[BACK_BONE].matrix @ BACK_REL
+    stride = (pb["L_Foot"].head - pb["R_Foot"].head).x       # + = left foot behind the right (forward is -X)
+    a = max(-BACK_MAX, min(BACK_MAX, BACK_SWING * stride)); t = BACK_TILT0 + max(-BACK_MAX, min(BACK_MAX, BACK_TILT * abs(stride)))
+    back_log["last"] = (stride, a, t)
+    if a or t:
+        R3 = m.to_3x3()
+        q = Quaternion(R3.col[1].normalized(), math.radians(a)) @ Quaternion(R3.col[0].normalized(), math.radians(t))
+        P = m.translation.copy()
+        m = Matrix.Translation(P) @ q.to_matrix().to_4x4() @ Matrix.Translation(-P) @ m
+    return m
+
+def back_matrix_fixed():
     """sword/scabbard on the back: pommel above the right shoulder, tip below the left hip (armature space)"""
     pb = arm.pose.bones
     c = (pb["Spine01"].head + pb["Spine02"].head) / 2 + Vector(BACK_OFF)   # behind the back (+X is back, +Y is his right)
@@ -532,6 +559,9 @@ def clip_baked(name, src, f0, f1, n, held, loopfix):
         bpy.context.view_layer.update()
         hp = pb["Hip"]; m = hp.matrix.copy(); m.translation.x, m.translation.y = hip_rest.translation.x, hip_rest.translation.y
         hp.matrix = m; bpy.context.view_layer.update()
+        if ARM_OUT and not ready:
+            for side, sg in (("R", 1), ("L", -1)):   # about the body's forward axis: elbow moves out to that side
+                ua = pb[f"{side}_Upperarm"]; rot_about(ua, ua.head.copy(), Quaternion(Vector((1, 0, 0)), sg * ARM_OUT))
         if ready:
             for nm, q in ready[0].items(): pb[nm].rotation_quaternion = q.copy(); pb[nm].location = (0, 0, 0)
             bpy.context.view_layer.update()
@@ -556,6 +586,14 @@ if OVERLAP:
     from collections import Counter
     _af = set(ARM_FACES)   # torso = the rest of the body: how far the blade sits off the back (float check)
     TORSO_FACES = [p.index for p in body.data.polygons if p.index not in _af]
+if BACK_BONE and SWORD:   # strap the back sword to BACK_BONE where it sits in the rest pose
+    _act = arm.animation_data.action; arm.animation_data.action = None
+    for p in arm.pose.bones: p.rotation_mode = "QUATERNION"; p.rotation_quaternion = Quaternion(); p.location = (0, 0, 0)
+    bpy.context.view_layer.update()
+    BACK_REL = arm.pose.bones[BACK_BONE].matrix.inverted() @ back_matrix_fixed()
+    arm.animation_data.action = _act
+# VOLF_ARM_OUT="deg": idle/walk/dashrun clips: both upper arms turned out from the body by this much (elbows a little wider)
+ARM_OUT = math.radians(float(os.environ.get("VOLF_ARM_OUT", "0")))
 CLIP_SRC = {"idle": "idle", "walk": "walk", "dashrun": "run"}
 for action_name, n, start, end in JOBS:
     if action_name in CLIP_SRC:
@@ -613,7 +651,15 @@ for action_name, n, start, end in JOBS:
                                                   [sword] + list(sword.children_recursive) + [scabbard] + list(scabbard.children_recursive), detail=det)
                 bones = dict(Counter(ARM_LABEL[f] for f in det.pop("_faces")))
                 tp, _, td = meshcheck.check(bpy.context.evaluated_depsgraph_get(), body, TORSO_FACES, [sword] + list(sword.children_recursive))
-                overlap_log.append(f"{action_name} {i} pairs={pairs} arm_faces={nf} min_dist={dmin:.4f} {det} {bones} | back_gap={td:.4f} back_pairs={tp}")
+                sw = back_log.get("last", (0, 0, 0))
+                # inner face of the sheath along its length (mouth -> tip, 9 points): distance to the back/coat surface
+                bm_ = arm.matrix_world @ back_matrix(); R3 = bm_.to_3x3()
+                ax_, nrm = R3.col[2].normalized(), R3.col[1].normalized()
+                L_ = 0.66 * SWORD_SCALE; th = 0.025 * SWORD_SCALE
+                pts = [bm_.translation + ax_ * (L_ * (0.05 + 0.9 * k / 8)) - nrm * th for k in range(9)]
+                gaps = meshcheck.surface_gaps(bpy.context.evaluated_depsgraph_get(), body, TORSO_FACES, pts)
+                gap_txt = "gaps=" + ",".join(f"{g:.3f}" for g in gaps)
+                overlap_log.append(f"{action_name} {i} pairs={pairs} arm_faces={nf} min_dist={dmin:.4f} {det} {bones} | back_gap={td:.4f} back_pairs={tp} | stride={sw[0]:+.3f} swing={sw[1]:+.1f} tilt={sw[2]:+.1f} | {gap_txt}")
                 print("OVERLAP", overlap_log[-1])
             sc.render.filepath = os.path.join(OUT, f"{action_name}_{dname}_{i:02d}.png")
             if not LOGONLY: bpy.ops.render.render(write_still=True)

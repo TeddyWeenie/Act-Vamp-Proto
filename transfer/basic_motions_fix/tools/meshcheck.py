@@ -70,3 +70,14 @@ def arm_tube(arm_obj, r_upper=0.075):
         _, f = intersect_point_line(v.co, h, t); f = min(1.0, max(0.0, f))
         return (v.co - (h + (t - h) * f)).length < r_upper
     return vt
+
+
+def surface_gaps(dg, a_obj, a_faces, pts):
+    """signed distance from each world point to a_obj's (posed) faces: + = outside the surface (gap), - = sunk in"""
+    va, pa = _world_mesh(dg, a_obj, set(a_faces) if a_faces is not None else None)[:2]
+    t = BVHTree.FromPolygons(va, pa)
+    out = []
+    for p in pts:
+        co, nor, _, d = t.find_nearest(p)
+        out.append(d if (p - co).dot(nor) >= 0 else -d)
+    return out
