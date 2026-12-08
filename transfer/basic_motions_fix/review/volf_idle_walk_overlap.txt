@@ -1,0 +1,16 @@
+idle 0 pairs=0 arm_faces=0 min_dist=0.0387 {} {} | back_gap=0.0005 back_pairs=5
+idle 1 pairs=0 arm_faces=0 min_dist=0.0397 {} {} | back_gap=0.0008 back_pairs=4
+idle 2 pairs=0 arm_faces=0 min_dist=0.0396 {} {} | back_gap=0.0010 back_pairs=4
+idle 3 pairs=0 arm_faces=0 min_dist=0.0390 {} {} | back_gap=0.0011 back_pairs=4
+idle 4 pairs=0 arm_faces=0 min_dist=0.0385 {} {} | back_gap=0.0006 back_pairs=5
+idle 5 pairs=0 arm_faces=0 min_dist=0.0380 {} {} | back_gap=0.0001 back_pairs=6
+idle 6 pairs=0 arm_faces=0 min_dist=0.0378 {} {} | back_gap=0.0007 back_pairs=6
+idle 7 pairs=0 arm_faces=0 min_dist=0.0385 {} {} | back_gap=0.0002 back_pairs=6
+walk 0 pairs=0 arm_faces=0 min_dist=0.0443 {} {} | back_gap=0.0090 back_pairs=0
+walk 1 pairs=0 arm_faces=0 min_dist=0.0263 {} {} | back_gap=0.0032 back_pairs=0
+walk 2 pairs=0 arm_faces=0 min_dist=0.0226 {} {} | back_gap=0.0004 back_pairs=32
+walk 3 pairs=0 arm_faces=0 min_dist=0.0402 {} {} | back_gap=0.0077 back_pairs=0
+walk 4 pairs=0 arm_faces=0 min_dist=0.0649 {} {} | back_gap=0.0174 back_pairs=0
+walk 5 pairs=0 arm_faces=0 min_dist=0.0410 {} {} | back_gap=0.0084 back_pairs=0
+walk 6 pairs=0 arm_faces=0 min_dist=0.0151 {} {} | back_gap=0.0016 back_pairs=0
+walk 7 pairs=0 arm_faces=0 min_dist=0.0455 {} {} | back_gap=0.0119 back_pairs=0
