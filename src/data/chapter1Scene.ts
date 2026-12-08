@@ -87,7 +87,7 @@ export const COMPANIONS: readonly CompanionSpec[] = [
     id: 'wolf',
     sheet: WOLF_CARDINAL,
     body: { speed: 4.1, radius: 0.45, height: WOLF_CARDINAL.height },
-    start: { x: -5.5, z: -1.3 },
+    start: { x: -5.9, z: -0.5 },
     reach: 'close',
     lag: 1.7,
   },
