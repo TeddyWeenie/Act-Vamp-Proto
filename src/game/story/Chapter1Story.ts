@@ -1,3 +1,4 @@
+import { LUCIEN_CARDINAL, type CardinalClip, type FigureClip, type SpriteSheet } from '../../data/sprites';
 import {
   AFTER_BOSS,
   ARCHIVIST_AFTER,
@@ -22,6 +23,7 @@ import {
   QUEST_HINTS,
   REACTOR,
   SENTINELS,
+  type ActorSpec,
   type CompanionSpec,
 } from '../../data/chapter1Scene';
 import { ENCOUNTERS, type EncounterSpec } from '../../data/encounters';
@@ -53,7 +55,7 @@ import { CardinalHero } from '../entities/CardinalHero';
 import type { Character } from '../entities/Character';
 import { Prop } from '../entities/Prop';
 import { StandIn } from '../entities/StandIn';
-import { impactTime } from '../logic/animation';
+import { impactTime, launchTime } from '../logic/animation';
 import { CardinalFacing } from '../logic/facing';
 import type { FormationShape } from '../logic/formation';
 import type { Vec2 } from '../logic/view';
@@ -116,11 +118,25 @@ export class Chapter1Story implements Story, ExploreListener {
       close: new CloseStrike(kit.effects),
       far: new CastStrike(kit.effects),
     };
-    // 키 포즈로 만든 공격 그림(볼프)은 그 그림의 임팩트 칸에 맞는다. 몸놀림만 먼저 시험하려고 베기 자국은 아직 붙이지 않는다.
+    // 키 포즈로 만든 공격 그림은 그 그림의 임팩트(발사) 칸에 맞는다. 대각선 대형(아이소메트릭)에서는 대각선 그림을,
+    // 좌우 대형(탑뷰)에서는 오른쪽 그림을 쓰므로 그 그림의 시간을 본다. 대각선 네 그림은 칸 시간이 같다.
+    const attackClip: CardinalClip = this.formation.axis === 'diagonal' ? 'frAttack' : 'rightAttack';
+    // 볼프는 몸놀림만 먼저 시험하려고 베기 자국을 아직 붙이지 않는다.
     const companionStyle = (spec: CompanionSpec): StrikeStyle => {
-      const lead = impactTime(spec.sheet.clips.rightAttack);
-      return spec.reach === 'close' && lead !== null ? new CloseStrike(null, lead) : styles[spec.reach];
+      const lead = impactTime(spec.sheet.clips[attackClip]);
+      if (lead === null) return styles[spec.reach];
+      return spec.reach === 'close' ? new CloseStrike(null, lead) : new CastStrike(kit.effects, lead);
     };
+    // 적도 대각선 대형에서는 바라보는 대각선의 키 포즈 공격 그림을 쓰므로 그 그림의 임팩트 칸에 맞춘다.
+    const foeAttackClip: FigureClip = this.formation.axis === 'diagonal' ? 'frAttack' : 'attack';
+    const foeLead = (sheet: SpriteSheet<FigureClip>): number | null => impactTime(sheet.clips[foeAttackClip]);
+    const foeStyle = (spec: ActorSpec<FigureClip>): StrikeStyle => {
+      const lead = foeLead(spec.sheet);
+      if (lead === null) return styles[spec.reach];
+      return spec.reach === 'close' ? new CloseStrike(kit.effects, lead) : new CastStrike(kit.effects, lead);
+    };
+    const heroLead = impactTime(LUCIEN_CARDINAL.clips[attackClip]);
+    const heroStyle = heroLead === null ? styles[HERO_REACH] : new CloseStrike(kit.effects, heroLead);
     // 동료와 적도 건물이나 나무 뒤에 서면 그것이 옅어져서, 전투 대형이 가려지지 않는다.
     const enter = (body: Character<string>, lead: ScriptedController, style: StrikeStyle): Performer => {
       world.add(body);
@@ -130,19 +146,23 @@ export class Chapter1Story implements Story, ExploreListener {
     const facing = () => new CardinalFacing(angle.azimuth);
     const companions = COMPANIONS.map((spec, i) => {
       const lead = new ScriptedController();
-      const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing());
+      const body = new CardinalHero(companionArt[i]!, spec.body, space, lead, spec.start, facing(), {
+        diagonalArt: this.formation.axis === 'diagonal',
+        dashWindUp: this.formation.axis === 'diagonal' ? launchTime(spec.sheet.clips.frDash) : 0,
+      });
       return { ...enter(body, lead, companionStyle(spec)), id: spec.id, lag: spec.lag };
     });
     const foes = SENTINELS.map((spec, i) => {
       const lead = new ScriptedController();
       const body = new StandIn(foeArt[i]!, spec.body, space, lead, spec.start, facing());
-      return enter(body, lead, styles[spec.reach]);
+      return enter(body, lead, foeStyle(spec));
     });
     // 보스는 철퇴로 땅을 울리는 고유한 내려치기를 쓴다.
     const guards = CORE_GUARDS.map((spec, i) => {
       const lead = new ScriptedController();
       const body = new StandIn(guardArt[i]!, spec.body, space, lead, spec.start, facing());
-      return enter(body, lead, i === 0 ? new BellSlam(kit.effects) : styles[spec.reach]);
+      const slam = (): StrikeStyle => new BellSlam(kit.effects, foeLead(spec.sheet) ?? undefined);
+      return enter(body, lead, i === 0 ? slam() : foeStyle(spec));
     });
     // 적은 첫 선택을 마친 뒤에, 보스는 핵심부에 들어갈 때 나타난다.
     for (const foe of [...foes, ...guards]) foe.body.setVisible(false);
@@ -155,6 +175,7 @@ export class Chapter1Story implements Story, ExploreListener {
     const arena = new FieldArena(kit.focus, kit.lens, world.add(new BattleGround()), {
       elevation: angle.elevation,
       viewHeight: kit.viewHeight,
+      azimuth: angle.azimuth,
     });
 
     // 전투 수치의 순서(리시엔, 볼프, 에다)에 맞춰 몸을 짝짓는다.
@@ -163,7 +184,7 @@ export class Chapter1Story implements Story, ExploreListener {
         ? {
             body: hero,
             lead: kit.heroLead,
-            style: styles[HERO_REACH],
+            style: HERO_REACH === 'close' ? heroStyle : styles[HERO_REACH],
             // 리시엔의 고유 기술(숫자 2): 혈월 찌르기.
             skills: { skill: new BloodMoonThrust(kit.effects) },
           }
@@ -189,6 +210,7 @@ export class Chapter1Story implements Story, ExploreListener {
             ground: space,
             sight: kit.sight,
             shape: this.formation,
+            azimuth: angle.azimuth,
             arena,
             impact,
             screen: battle,
@@ -324,7 +346,7 @@ export class Chapter1Story implements Story, ExploreListener {
     const village = await new VillageWing(this.campaign, this.screens, this.recorder).stage(
       kit,
       fight,
-      styles.close,
+      foeStyle,
     );
     this.village = village;
     hotspots.push(...village.hotspots);

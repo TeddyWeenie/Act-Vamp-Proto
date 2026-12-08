@@ -52,6 +52,7 @@ class FakeSprite implements SpriteAnimator<FigureClip> {
   setOpacity(opacity: number): void {
     this.opacity = opacity;
   }
+  leaveAfterimage(): void {}
   setPosition(x: number, z: number, height: number): void {
     this.root.position.set(x, height, z);
   }
@@ -139,6 +140,10 @@ class FakeEffects implements BattleEffects {
   }
   toll(at: Readonly<Vec3>): void {
     this.tolls.push({ ...at });
+  }
+  readonly gusts: Vec3[] = [];
+  gust(at: Readonly<Vec3>): void {
+    this.gusts.push({ ...at });
   }
   readonly slashes: Vec3[] = [];
   slash(at: Readonly<Vec3>): void {

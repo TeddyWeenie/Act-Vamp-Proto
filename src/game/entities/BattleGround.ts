@@ -31,10 +31,20 @@ export class BattleGround extends Entity {
     this.material = material;
   }
 
-  /** centre를 가운데로 가로 width, 세로 depth 크기의 싸움터를 드러낸다. */
-  appear(centre: Readonly<Vec2>, width: number, depth: number): void {
+  /**
+   * centre를 가운데로 싸움터를 드러낸다. width는 아군에서 적 쪽(toFoes) 길이, depth는 그와 직각인 쪽 길이다.
+   * toFoes를 주지 않으면 지면의 +X 쪽이다.
+   */
+  appear(
+    centre: Readonly<Vec2>,
+    width: number,
+    depth: number,
+    toFoes: Readonly<Vec2> = { x: 1, z: 0 },
+  ): void {
     this.root.position.x = centre.x;
     this.root.position.z = centre.z;
+    // 판의 가로(로컬 +X)가 toFoes를 보도록 수직축으로 돌린다.
+    this.root.rotation.y = Math.atan2(-toFoes.z, toFoes.x);
     this.root.scale.set(width, 1, depth);
     this.target = FULL_OPACITY;
     this.root.visible = true;

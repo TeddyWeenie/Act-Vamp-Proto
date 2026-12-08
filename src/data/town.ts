@@ -83,6 +83,27 @@ export const TOWN_TOP: readonly BuildingPlacement[] = [
   { ...HOUSE, x: 6.0, z: 9.6, quarterTurns: 0, height: 7.2 },
 ];
 
+/**
+ * 아이소메트릭 시점용 배치. 카메라가 남서쪽 위에서 보므로 건물의 남쪽(+Z)과 서쪽(-X) 면만 보인다.
+ * 북쪽 줄과 동쪽 민가는 탑뷰 배치 그대로 두고, 두 가지만 바꿨다.
+ * - 동쪽을 보던 서쪽 약재상은 정면이 보이도록 남쪽을 보게 돌렸다.
+ * - 남쪽 줄은 4만큼 남쪽으로 물렸다. 돌린 시점에서는 남쪽 줄이 광장 동쪽 절반을 비스듬히 가려,
+ *   전투 대형(화면에서 왼쪽 아래에서 오른쪽 위로 비스듬히 선다)이 다 보이는 자리가 남지 않았다.
+ */
+export const TOWN_ISO: readonly BuildingPlacement[] = [
+  // 북쪽 줄: 여관, 오린이 지키는 기록관, 대장간, 동력로 뒤의 종탑.
+  { ...INN, x: -11.4, z: -8.6, quarterTurns: 0, height: 7.6 },
+  { ...ARCHIVE, x: -3.8, z: -9.0, quarterTurns: 0, height: 7.8 },
+  { ...FORGE, ...FORGE_SITE, quarterTurns: 0, height: 7.4 },
+  { ...BELL_TOWER, x: 11.4, z: -9.0, quarterTurns: 0, height: 12.0 },
+  // 서쪽의 약재상은 남쪽을, 동쪽의 민가는 광장을 본다.
+  { ...SHOP, x: -14.6, z: 0.4, quarterTurns: 0, height: 8.0 },
+  { ...HOUSE, x: 14.6, z: 1.0, quarterTurns: 3, height: 7.6 },
+  // 남쪽 줄: 물레방아 집과 민가.
+  { ...MILL, x: -6.2, z: 14.0, quarterTurns: 2, height: 7.0 },
+  { ...HOUSE, x: 6.0, z: 13.6, quarterTurns: 0, height: 7.2 },
+];
+
 /** 세워 놓는 소품 한 종류: 그림과 크기, 길을 막는 자리, 그림자, 캐릭터를 가리는 부분. */
 export interface PropKind {
   image: string;

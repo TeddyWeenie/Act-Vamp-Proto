@@ -10,7 +10,7 @@ import { topView, type ViewAngle } from '../logic/view';
 import type { SpriteSource, Staging } from './Staging';
 
 /**
- * 비스듬한 탑뷰(기본 구도). 카메라를 돌리지 않고 위에서 비스듬히 내려다본다.
+ * 비스듬한 탑뷰(?view=top, 비교용). 카메라를 돌리지 않고 위에서 비스듬히 내려다본다.
  * 주인공은 앞, 뒤, 왼쪽, 오른쪽 그림을 따로 쓴다.
  */
 export class TopStaging implements Staging {
@@ -41,6 +41,8 @@ export class TopStaging implements Staging {
     const sprite = await sprites.create(LUCIEN_CARDINAL, 'frontIdle');
     const facing = new CardinalFacing(this.angle.azimuth);
     // 리시엔은 맞는 그림이 있다(전투에서 서는 오른쪽).
-    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing, true);
+    return new CardinalHero(sprite, LUCIEN_TOP_BODY, space, controller, PLAYER_START, facing, {
+      hasHurtArt: true,
+    });
   }
 }

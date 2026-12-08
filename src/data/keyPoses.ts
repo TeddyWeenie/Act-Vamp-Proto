@@ -1,4 +1,4 @@
-import { CELL } from './sprites';
+import { CELL } from './spriteCell';
 
 /**
  * 3D 모델을 50도 위 대각선 네 방향(앞-오른쪽 fr, 앞-왼쪽 fl, 뒤-오른쪽 br, 뒤-왼쪽 bl)에서 렌더한
@@ -117,3 +117,70 @@ export const FOE_ATTACK_KEYS = {
 } as const;
 
 export const keyPoseUrl = (strip: KeyPoseStrip, dir: Diagonal): string => `${strip.base}-${dir}.webp`;
+
+/**
+ * 기본 동작 띠(대기, 걷기, 전투 대기, 대쉬). 공격 키 포즈와 같은 3D 모델·카메라·화소 크기로 대각선 네 방향을 렌더해
+ * 칸(640×776, 발밑 525)도 같다. 대기·걷기는 한 주기를 8장으로 뽑아 제자리에서 되풀이하고, 대쉬는 한 번에 튀어 나가는 키 포즈 5장이며,
+ * 전투 대기는 공격 첫 칸 자세에 숨쉬기만 얹은 6장이라 공격으로 넘어갈 때 튀지 않는다.
+ * 맵(대기·걷기)에서 리시엔은 레이피어를 왼쪽 허리에 차고 빈손이고, 볼프는 대검을 등에 멘다.
+ * 파일: /assets/sprites/<who>/<idle|walk|combat-idle|run|dash>-<fr|fl|br|bl>.webp
+ */
+export type BasicMotion = 'idle' | 'walk' | 'ready' | 'run' | 'dash';
+
+export interface MotionStrip {
+  /** 파일 이름 앞부분. 방향은 `-${Diagonal}.webp`로 붙는다. */
+  base: string;
+  cell: KeyPoseCellBox;
+  frames: number;
+  fps: number;
+  /** 칸마다 머무는 초. 있으면 한 번만 재생하고 마지막 칸에서 멈춘다(대쉬). */
+  holds?: readonly number[];
+  /** 몸이 땅을 떠나 나는 칸(0부터). 이 칸이 뜰 때까지 제자리에서 힘을 모은다. */
+  launch?: number;
+}
+
+const motion = (who: string, file: string, frames: number, fps: number): MotionStrip => ({
+  base: `/assets/sprites/${who}/${file}`,
+  cell: COMPANION_CELL,
+  frames,
+  fps,
+});
+
+/**
+ * 동작별 칸 수와 빠르기. 걷기는 12fps(칸당 83ms)로 렌더한 한 주기다. 대쉬는 달리기가 아니라 한 번에 튀어 나가는 키 포즈다(dashKeys).
+ * 대기는 3초짜리 숨쉬기를 8장으로 뽑아서 12fps로 넘기면 네 배쯤 빠르므로 천천히 넘긴다. 전투 대기는 칸당 150ms다.
+ */
+const IDLE_FPS = 4;
+const READY_FPS = 1 / 0.15;
+const STEP_FPS = 12;
+/** 공격하고 제자리로 뛰어 돌아오는 달리기. 걸음을 잘게 빨리 놀려(다다다) 걷기보다 빠르게 넘긴다. */
+const RUN_FPS = 16;
+
+/**
+ * 대쉬 키 포즈 5장: 전투 대기 → 웅크림 → 뒷발 박차기 → 몸 뻗기 → 날기. 제자리에서 렌더했고(앞으로 기울기만),
+ * 넷째 칸까지 한 번 재생한 뒤 날기 칸(4)에 멈춘 채 대상까지 날아가고, 닿으면 공격 첫 칸으로 이어진다.
+ * 첫 칸은 공격 첫 칸과 같은 그림이다. 리시엔과 볼프는 몸 자세 표가 같다.
+ */
+const dashKeys = (who: string): MotionStrip => ({
+  ...motion(who, 'dash', 5, STEP_FPS),
+  holds: [0.08, 0.14, 0.07, 0.06, 0.1],
+  launch: 4,
+});
+
+const companionMotions = (who: string, dash: boolean): Readonly<Record<BasicMotion, MotionStrip>> => ({
+  idle: motion(who, 'idle', 8, IDLE_FPS),
+  walk: motion(who, 'walk', 8, STEP_FPS),
+  ready: motion(who, 'combat-idle', 6, READY_FPS),
+  // 원거리형(에다)은 달려들지 않아 달리기·대쉬 그림이 없다. 빨리 움직여야 할 때도 걷기 그림을 쓴다.
+  // 달리기는 Tripo run 한 주기 8장(팔과 무기는 전투 대기 자세로 고정)이다. 처음엔 대쉬로 썼던 띠다.
+  run: dash ? motion(who, 'run', 8, RUN_FPS) : motion(who, 'walk', 8, STEP_FPS),
+  dash: dash ? dashKeys(who) : motion(who, 'walk', 8, STEP_FPS),
+});
+
+export const BASIC_MOTIONS = {
+  lucien: companionMotions('lucien', true),
+  wolf: companionMotions('wolf', true),
+  eda: companionMotions('eda', false),
+} as const;
+
+export const motionUrl = (strip: MotionStrip, dir: Diagonal): string => `${strip.base}-${dir}.webp`;

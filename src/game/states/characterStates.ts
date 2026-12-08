@@ -9,10 +9,21 @@ export type Pose = 'idle' | 'walk' | 'attack';
  * 맞는 그림이 없는 캐릭터는 맞는 자세에 들지 않는다(Character.wince).
  * 달리기 그림이 없는 캐릭터는 하위 클래스가 달리기 자세를 걷기 그림으로 보여 준다.
  */
-export type Stance = Pose | 'hurt' | 'run';
+export type Stance = Pose | 'hurt' | 'run' | 'lunge';
 
 /** 걷는 속도에 이 배율 이상을 곱해 움직이면 걷지 않고 달린다(전투에서 적에게 달려들기, 제자리로 돌아오기). */
 export const RUN_PACE = 1.6;
+/**
+ * 이 배율 이상이면 달리는 게 아니라 한 번에 날아드는 돌진이다(대쉬 그림이 있는 인물이 적에게 붙을 때).
+ * 순간이동하듯 붙도록 아주 빠르고, 지나간 길에 잔상을 남긴다.
+ */
+export const LUNGE_PACE = 10;
+
+/** 빠르기에 맞는 걸음: 걷기, 달리기(돌아오기), 돌진(한 번에 날아들기). */
+function gait(pace: number): Stance {
+  if (pace >= LUNGE_PACE) return 'lunge';
+  return pace >= RUN_PACE ? 'run' : 'walk';
+}
 
 /** 상태가 캐릭터에게 시킬 수 있는 일. 상태는 캐릭터의 나머지 속을 보지 못한다. */
 export interface CharacterActions {
@@ -56,7 +67,7 @@ class WalkState extends CharacterState {
     const advanced = character.walk(intent, dt);
     // 벽에 막히면 제자리걸음을 하지 않고 서며, 클릭 이동은 그만둔다.
     if (!advanced) character.controller.stop();
-    character.show(advanced ? ((intent.pace ?? 1) >= RUN_PACE ? 'run' : 'walk') : 'idle');
+    character.show(advanced ? gait(intent.pace ?? 1) : 'idle');
     return this;
   }
 }
@@ -96,6 +107,7 @@ export const CHARACTER_STATES: Readonly<Record<Stance, CharacterState>> = {
   walk,
   attack: new AttackState(),
   hurt: new HurtState(),
-  // 달리기는 걷기와 같은 상태다. 빠르기에 따라 걷기 상태가 달리기 그림을 고른다.
+  // 달리기와 돌진은 걷기와 같은 상태다. 빠르기에 따라 걷기 상태가 그림을 고른다.
   run: walk,
+  lunge: walk,
 };

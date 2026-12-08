@@ -32,15 +32,15 @@ export class CloseStrike implements StrikeStyle {
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     const target = targets[0];
     if (!target) return [];
+    const effects = this.effects;
     const beats: Beat[] = [
-      () => attacker.charge(target),
+      () => attacker.charge(target, effects ? (feet, toward) => effects.gust(feet, toward) : undefined),
       () => {
         attacker.face(target);
         attacker.strike();
         return this.lead;
       },
     ];
-    const effects = this.effects;
     if (effects) {
       beats.push(() => {
         const away = {
@@ -67,13 +67,17 @@ export class CloseStrike implements StrikeStyle {
 
 /** 원거리 공격: 제자리에서 술식을 그리고, 대상마다 룬 탄을 하나씩 날려 모두 닿으면 맞는다. */
 export class CastStrike implements StrikeStyle {
-  constructor(private readonly effects: BattleEffects) {}
+  constructor(
+    private readonly effects: BattleEffects,
+    /** 쏘기 시작해서 탄이 나가는 순간까지(초). 키 포즈로 만든 발사 그림은 그 그림의 발사 칸에 맞춘다. */
+    private readonly lead = STRIKE_LEAD,
+  ) {}
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     return [
       () => {
         attacker.strike();
-        return STRIKE_LEAD;
+        return this.lead;
       },
       () => {
         const flights = targets.map((target) => this.effects.launch(attacker.muzzle, target.chest));
@@ -116,7 +120,7 @@ export class BloodMoonThrust implements StrikeStyle {
     this.target = target ?? null;
     if (!target) return [];
     return [
-      () => attacker.charge(target),
+      () => attacker.charge(target, (feet, toward) => this.effects.gust(feet, toward)),
       () => {
         attacker.face(target);
         attacker.strike();
@@ -145,8 +149,12 @@ export class BloodMoonThrust implements StrikeStyle {
 export class BellSlam implements StrikeStyle {
   private readonly close: CloseStrike;
 
-  constructor(private readonly effects: BattleEffects) {
-    this.close = new CloseStrike();
+  constructor(
+    private readonly effects: BattleEffects,
+    /** 내려치기 시작해서 맞는 순간까지(초). 키 포즈 공격 그림은 그 그림의 임팩트 칸에 맞춘다. */
+    lead = STRIKE_LEAD,
+  ) {
+    this.close = new CloseStrike(null, lead);
   }
 
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {

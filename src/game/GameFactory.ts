@@ -110,7 +110,10 @@ export class GameFactory {
     // 히트 스톱은 월드의 시간만 멈춘다. 이야기(전투 연출)와 카메라는 그대로 흐른다.
     const clock = new HitStop(world);
     // 이펙트 그림은 월드가 그리고, 같은 순간의 소리는 장식자가 더한다.
-    const effects = new SoundingEffects(world.add(new PaperEffects(fxSheets)), this.options.sound);
+    const effects = new SoundingEffects(
+      world.add(new PaperEffects(fxSheets, angle.azimuth)),
+      this.options.sound,
+    );
     const tale = await this.story?.stage({
       world,
       hero,
@@ -128,7 +131,7 @@ export class GameFactory {
       input,
       look: this.look,
       art: sprites,
-      rooms: new RoomFactory(textures, this.look),
+      rooms: new RoomFactory(textures, this.look, angle.azimuth),
       angle,
       viewHeight,
     });

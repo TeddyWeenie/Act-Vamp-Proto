@@ -5,6 +5,7 @@ import type { Facing } from '../logic/movement';
 import type { Vec2 } from '../logic/view';
 import {
   CHARACTER_STATES,
+  LUNGE_PACE,
   type CharacterActions,
   type CharacterState,
   type Stance,
@@ -27,6 +28,8 @@ const BLOCKED_RATIO = 0.2;
 /** 쓰러져 사라질 때 몸이 주저앉는 정도(키에 대한 비율)와 옆으로 퍼지는 정도. 종이가 구겨지며 내려앉는 모습이다. */
 const VANISH_SQUASH = 0.45;
 const VANISH_SPREAD = 0.12;
+/** 돌진할 때 이만큼(월드 단위) 지나갈 때마다 잔상을 하나 남긴다. */
+const AFTERIMAGE_STEP = 1.1;
 
 /**
  * 걸어 다니는 2D 캐릭터의 공통 뼈대.
@@ -44,6 +47,27 @@ export abstract class Character<Clip extends string>
   private current: Vec2;
   private direction: Facing;
   private fallen = false;
+  /** 달려들기를 막 시작해 제자리에서 힘을 모으는 남은 시간(초)과, 지금 달리는 중인지. */
+  private launchLeft = 0;
+  private dashing = false;
+  /** 마지막 잔상을 남긴 뒤 지나온 거리. */
+  private sinceAfterimage = 0;
+  /** 다음 돌진이 박차고 나가는 순간 한 번 부를 것(바람 이펙트). */
+  private launchListener: ((from: Vec2, dir: Vec2) => void) | null = null;
+  /** 달려들기 전에 제자리에서 힘을 모으는 시간(초). 대쉬 그림의 웅크림·박차기 칸 길이다. 0이면 바로 달린다. */
+  protected launchWindUp = 0;
+  /** 대쉬 그림(웅크림·박차기)이 있어 적에게 한 번에 날아드는 돌진을 하는지. */
+  get lunges(): boolean {
+    return this.launchWindUp > 0;
+  }
+
+  /** 다음 돌진이 힘 모으기를 끝내고 박차고 나가는 순간, 그 자리와 가는 쪽을 한 번 알려 준다. */
+  onNextLaunch(listener: (from: Vec2, dir: Vec2) => void): void {
+    this.launchListener = listener;
+  }
+
+  /** 전투 중이라 무기를 들고 있는지. 전투 대기 그림을 가진 인물은 서 있을 때 그 그림을 쓴다. */
+  private armedNow = false;
   private readonly recoilMotion = new Recoil();
   /** 사라지는 중이면 남은 시간과 전체 시간(초). */
   private vanishLeft = 0;
@@ -106,13 +130,27 @@ export abstract class Character<Clip extends string>
   }
 
   show(pose: Stance, restart = false): void {
+    if (pose !== 'lunge') this.dashing = false;
     this.pose = pose;
     this.sprite.play(this.clipFor(pose, this.direction), restart);
   }
 
+  /** 전투에 들어가면 무기를 들고, 끝나면 거둔다. 그림만 바뀌고 움직임은 그대로다. */
+  setArmed(armed: boolean): void {
+    if (this.armedNow === armed) return;
+    this.armedNow = armed;
+    this.sprite.play(this.clipFor(this.pose, this.direction));
+  }
+
+  /** 무기를 들고 있는지(전투 중). */
+  protected get armed(): boolean {
+    return this.armedNow;
+  }
+
   /** 걷지 않고 그 방향을 바라본다. 대화 상대나 전투의 맞은편을 볼 때 쓴다. */
   turnTo(dir: Readonly<Vec2>): void {
-    this.direction = this.facingRule.next(dir, this.direction);
+    const rule = this.facingRule;
+    this.direction = rule.face ? rule.face(dir, this.direction) : rule.next(dir, this.direction);
     this.sprite.play(this.clipFor(this.pose, this.direction));
   }
 
@@ -166,11 +204,29 @@ export abstract class Character<Clip extends string>
   }
 
   walk(intent: MoveIntent, dt: number): boolean {
+    // 돌진은 제자리에서 웅크렸다 박차는 칸이 끝난 뒤에 몸이 나간다(그동안 미끄러지지 않게). 달리기는 바로 나간다.
+    const dashing = (intent.pace ?? 1) >= LUNGE_PACE;
+    if (dashing && !this.dashing) {
+      this.launchLeft = this.launchWindUp;
+      this.sinceAfterimage = AFTERIMAGE_STEP; // 박차는 자리에 첫 잔상을 남긴다.
+    }
+    this.dashing = dashing;
+    if (dashing && this.launchLeft > 0) {
+      this.launchLeft -= dt;
+      this.direction = this.facingRule.next(intent.dir, this.direction);
+      return true;
+    }
     const distance = Math.min(this.body.speed * (intent.pace ?? 1) * dt, intent.maxDistance);
     if (distance <= 0) return true;
     const next = this.space.move(this.current, intent.dir, distance, this.body.radius);
     const moved = Math.hypot(next.x - this.current.x, next.z - this.current.z);
     this.direction = this.facingRule.next(intent.dir, this.direction);
+    if (dashing) {
+      const listener = this.launchListener;
+      this.launchListener = null;
+      listener?.({ ...this.current }, { ...intent.dir });
+      this.trail(this.current, next);
+    }
     this.current = next;
     return moved > distance * BLOCKED_RATIO;
   }
@@ -188,6 +244,24 @@ export abstract class Character<Clip extends string>
     this.lean();
     this.fade(dt);
     this.sprite.update(dt);
+  }
+
+  /**
+   * 돌진하며 지나온 길(from→to)에 일정한 간격으로 잔상을 남긴다. 한 프레임에 여러 칸을 건너도 간격은 같다.
+   * 잔상은 그 자리의 모습이므로 그림을 잠깐 그 자리에 옮겨 남기고, 몸 자리는 update가 다시 맞춘다.
+   */
+  private trail(from: Readonly<Vec2>, to: Readonly<Vec2>): void {
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    if (length === 0) return;
+    let along = AFTERIMAGE_STEP - this.sinceAfterimage;
+    for (; along <= length; along += AFTERIMAGE_STEP) {
+      const k = along / length;
+      const x = from.x + (to.x - from.x) * k;
+      const z = from.z + (to.z - from.z) * k;
+      this.sprite.setPosition(x, z, this.space.heightAt({ x, z }, this.body.radius));
+      this.sprite.leaveAfterimage();
+    }
+    this.sinceAfterimage = length - (along - AFTERIMAGE_STEP);
   }
 
   /** 사라지는 중이면 주저앉히고 옅게 하고, 다 사라지면 감춘다. */
