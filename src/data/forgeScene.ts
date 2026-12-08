@@ -68,8 +68,8 @@ export const FORGE_VIEW: Vec2 = { x: 0, z: -80.4 };
 
 /**
  * 마을 쪽 대장간 문. 두 단 계단의 윗단(문간 바로 앞)에 올라서면 들어간다.
- * 계단은 z −3.0에서 −3.6이 아랫단, −3.8에서 −4.5가 윗단이다(?debug로 발 높이를 재어 잡았다).
- * 나올 때는 계단 아래에 내려서므로 다시 들어가는 자리에 걸리지 않는다.
+ * 애니 셀 대장간 모형(2026-12-08)은 계단이 z −4.3에서 −4.7이 아랫단(높이 0.46), −4.7에서 −5.0이 윗단(0.8)이고
+ * 문간은 −5.0 안쪽이다(모형 정점으로 재었다). 나올 때는 계단 아래에 내려서므로 다시 들어가는 자리에 걸리지 않는다.
  */
 export const FORGE_DOOR: {
   readonly centre: Vec2;
@@ -77,8 +77,8 @@ export const FORGE_DOOR: {
   readonly hero: Vec2;
   readonly companions: readonly Vec2[];
 } = {
-  centre: { x: FORGE_SITE.x, z: -4.1 },
-  radius: 0.45,
+  centre: { x: FORGE_SITE.x, z: -5.0 },
+  radius: 0.4,
   hero: { x: FORGE_SITE.x, z: -2.3 },
   companions: [
     { x: FORGE_SITE.x - 1.3, z: -1.5 },
