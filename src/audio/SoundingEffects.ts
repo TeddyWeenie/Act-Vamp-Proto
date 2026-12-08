@@ -53,6 +53,10 @@ export class SoundingEffects implements BattleEffects {
     this.inner.toll(at);
   }
 
+  gust(at: Readonly<Vec3>, toward: Readonly<Vec2>): void {
+    this.inner.gust(at, toward);
+  }
+
   slash(at: Readonly<Vec3>, away: Readonly<Vec2>): void {
     this.sound.cue('slash');
     this.inner.slash(at, away);

@@ -21,6 +21,11 @@ const BOLT_SIZE = 1.25;
 /** 종이 조각 그림의 칸: 0 세모, 1 가는 조각, 2 찢긴 네모, 3 꽃잎, 4 별, 5 마름모. */
 const SCRAP_PETAL = 3;
 
+/** 대쉬 바람 그림의 크기(월드 단위), 그림 속 바람이 원래 올라가는 각도, 화면 방향에 맞춰 더 기울이는 한도(라디안). */
+const GUST_SIZE = 2.4;
+const GUST_RISE = 0.3;
+const GUST_TILT = 0.7;
+
 /** 효과 하나. 시간이 흐르면 스스로 움직이고, 끝나면 false를 돌려 치워지게 한다. */
 abstract class Spark {
   readonly sprite: Sprite;
@@ -317,6 +322,26 @@ export class PaperEffects extends Entity implements BattleEffects {
     // 그림은 왼쪽 위에서 오른쪽 아래로 벤다. 왼쪽으로 휘두르면 좌우를 뒤집는다.
     const leftward = groundToScreen({ x: away.x, z: away.z }, this.azimuth).right < 0;
     this.flip('slash', 2.3, at, { life: 0.26, mirror: leftward, turn: (Math.random() - 0.5) * 0.4 });
+  }
+
+  gust(at: Readonly<Vec3>, toward: Readonly<Vec2>): void {
+    // 그림은 왼쪽 아래 흙먼지에서 오른쪽(조금 위)으로 바람이 분다. 화면에서 가는 쪽에 맞춰 뒤집고 기울이며,
+    // 흙먼지가 박찬 발밑에 오도록 그림 가운데를 가는 쪽으로 조금 앞에 둔다.
+    const length = Math.hypot(toward.x, toward.z);
+    if (length === 0) return;
+    const dir = { x: toward.x / length, z: toward.z / length };
+    const screen = groundToScreen(dir, this.azimuth);
+    const leftward = screen.right < 0;
+    const tilt = Math.max(
+      -GUST_TILT,
+      Math.min(GUST_TILT, Math.atan2(screen.up, Math.abs(screen.right)) - GUST_RISE),
+    );
+    const center = {
+      x: at.x + dir.x * GUST_SIZE * 0.3,
+      y: at.y + GUST_SIZE * 0.3,
+      z: at.z + dir.z * GUST_SIZE * 0.3,
+    };
+    this.flip('dashWind', GUST_SIZE, center, { life: 0.42, mirror: leftward, turn: leftward ? -tilt : tilt });
   }
 
   launch(from: Readonly<Vec3>, to: Readonly<Vec3>): Flight {

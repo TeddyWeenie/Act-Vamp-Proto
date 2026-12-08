@@ -4,6 +4,7 @@ import type { ClearanceMap } from '../capabilities';
 import { FollowRoute } from '../control/FollowRoute';
 import type { ScriptedController } from '../control/ScriptedController';
 import type { Character } from '../entities/Character';
+import { LUNGE_PACE } from '../states/characterStates';
 import { planRoute } from '../logic/route';
 import type { Vec2, Vec3 } from '../logic/view';
 import type { Hold } from './beats';
@@ -21,7 +22,10 @@ export interface Performer {
 
 /** 자리에서 이보다 멀리 서 있으면 자리로 바로 옮긴다. */
 const SLOT_TOLERANCE = 0.2;
-/** 적에게 달려들 때와 제자리로 돌아올 때 걷는 속도에 곱하는 배율. */
+/**
+ * 적에게 달려들 때와 제자리로 돌아올 때 걷는 속도에 곱하는 배율.
+ * 대쉬 그림이 있는 인물은 달리지 않고 웅크렸다 박차 한 번에 날아드므로 LUNGE_PACE로 붙는다.
+ */
 const DASH_PACE = 3.2;
 const RETURN_PACE = 2.4;
 /** 달려가서 대상과 몸 사이에 남기는 틈. 무기가 닿을 만큼이다. */
@@ -113,9 +117,15 @@ export abstract class BattleActor {
     this.walk(this.slot, 1);
   }
 
-  /** 대상의 앞, 무기가 닿는 자리까지 달려간다. 닿거나 막히면 끝나는 기다림을 돌려준다. */
-  charge(target: BattleActor): Hold {
-    this.walk(this.approachTo(target), DASH_PACE);
+  /**
+   * 대상의 앞, 무기가 닿는 자리까지 달려간다. 닿거나 막히면 끝나는 기다림을 돌려준다.
+   * 대쉬 그림이 있으면 웅크렸다 박차 한 번에 날아들고, 박차는 순간 그 발밑과 가는 쪽을 onLaunch에 알린다.
+   */
+  charge(target: BattleActor, onLaunch?: (feet: Vec3, toward: Vec2) => void): Hold {
+    const lunges = this.body.lunges;
+    if (lunges && onLaunch)
+      this.body.onNextLaunch((from, dir) => onLaunch({ x: from.x, y: this.body.elevation, z: from.z }, dir));
+    this.walk(this.approachTo(target), lunges ? LUNGE_PACE : DASH_PACE);
     return this.untilSettled();
   }
 

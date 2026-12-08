@@ -32,15 +32,15 @@ export class CloseStrike implements StrikeStyle {
   windUp(attacker: BattleActor, targets: readonly BattleActor[]): Beat[] {
     const target = targets[0];
     if (!target) return [];
+    const effects = this.effects;
     const beats: Beat[] = [
-      () => attacker.charge(target),
+      () => attacker.charge(target, effects ? (feet, toward) => effects.gust(feet, toward) : undefined),
       () => {
         attacker.face(target);
         attacker.strike();
         return this.lead;
       },
     ];
-    const effects = this.effects;
     if (effects) {
       beats.push(() => {
         const away = {
@@ -120,7 +120,7 @@ export class BloodMoonThrust implements StrikeStyle {
     this.target = target ?? null;
     if (!target) return [];
     return [
-      () => attacker.charge(target),
+      () => attacker.charge(target, (feet, toward) => this.effects.gust(feet, toward)),
       () => {
         attacker.face(target);
         attacker.strike();

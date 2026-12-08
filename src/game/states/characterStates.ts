@@ -13,6 +13,11 @@ export type Stance = Pose | 'hurt' | 'run';
 
 /** 걷는 속도에 이 배율 이상을 곱해 움직이면 걷지 않고 달린다(전투에서 적에게 달려들기, 제자리로 돌아오기). */
 export const RUN_PACE = 1.6;
+/**
+ * 이 배율 이상이면 달리는 게 아니라 한 번에 날아드는 돌진이다(대쉬 그림이 있는 인물이 적에게 붙을 때).
+ * 순간이동하듯 붙도록 아주 빠르고, 지나간 길에 잔상을 남긴다.
+ */
+export const LUNGE_PACE = 14;
 
 /** 상태가 캐릭터에게 시킬 수 있는 일. 상태는 캐릭터의 나머지 속을 보지 못한다. */
 export interface CharacterActions {
